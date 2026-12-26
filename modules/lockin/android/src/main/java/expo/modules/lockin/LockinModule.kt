@@ -33,6 +33,8 @@ class LockinModule : Module() {
 
     AsyncFunction("painel") Coroutine { -> withContext(Dispatchers.IO) { nucleo.painel().toString() } }
 
+    AsyncFunction("semana") Coroutine { atras: Int -> withContext(Dispatchers.IO) { nucleo.semanaJson(atras).toString() } }
+
     AsyncFunction("icones") Coroutine { -> withContext(Dispatchers.IO) { nucleo.apps.icones() } }
 
     Function("mudar") { app: String, mudanca: String -> nucleo.mudar(app, Json.mudanca(JSONObject(mudanca))).name }
@@ -49,7 +51,7 @@ class LockinModule : Module() {
     Function("comecarFoco") { minutos: Int -> nucleo.comecarFoco(minutos).name }
     Function("somarFoco") { nucleo.somarFoco().name }
     Function("encerrarFoco") { nucleo.encerrarFoco().name }
-    Function("ajustar") { meta: Int?, aviso: Boolean?, tema: String? -> nucleo.ajustar(meta, aviso, tema).name }
+    Function("ajustar") { meta: Int?, aviso: Boolean?, tema: String?, resumo: Boolean? -> nucleo.ajustar(meta, aviso, tema, resumo).name }
     Function("configurar") { meta: Int, bloquear: List<String> -> nucleo.configurar(meta, bloquear).name }
     Function("abrirPermissao") { qual: String -> Permissoes.abrir(contexto, qual) }
     Function("previa") { app: String -> BloqueioService.instancia?.previa(app); Unit }

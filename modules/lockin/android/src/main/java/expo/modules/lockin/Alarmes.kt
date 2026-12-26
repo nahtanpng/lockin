@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import java.util.Calendar
+import kotlin.concurrent.thread
 
 /** Acorda o app quando uma contagem termina, mesmo com a tela apagada. */
 object Alarmes {
@@ -20,22 +22,41 @@ object Alarmes {
     val alvo = PendingIntent.getBroadcast(c, 0, Intent(c, AlarmeReceiver::class.java),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     if (faltaMs == null) return gerente.cancel(alvo)
-    val quando = SystemClock.elapsedRealtime() + faltaMs
+    marcar(gerente, AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + faltaMs, alvo)
+  }
+
+  /** O resumo segue a hora do relógio, não a contagem das esperas, por isso é outro alarme. */
+  fun agendarResumo(c: Context, ligado: Boolean) {
+    val gerente = c.getSystemService(AlarmManager::class.java)
+    val alvo = PendingIntent.getBroadcast(c, 1, Intent(c, AlarmeReceiver::class.java).setAction(RESUMO),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    if (!ligado) return gerente.cancel(alvo)
+    marcar(gerente, AlarmManager.RTC_WAKEUP, Dias.proximoResumo(Calendar.getInstance()), alvo)
+  }
+
+  private fun marcar(gerente: AlarmManager, tipo: Int, quando: Long, alvo: PendingIntent) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || gerente.canScheduleExactAlarms()) {
-      gerente.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, quando, alvo)
+      gerente.setExactAndAllowWhileIdle(tipo, quando, alvo)
     } else {
-      gerente.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, quando, alvo)
+      gerente.setAndAllowWhileIdle(tipo, quando, alvo)
     }
   }
+
+  const val RESUMO = "app.lockin.RESUMO"
 }
 
 /** Também recebe a inicialização do aparelho, quando os alarmes antigos se perdem. */
 class AlarmeReceiver : BroadcastReceiver() {
-  override fun onReceive(c: Context, i: Intent) = Nucleo.de(c).retomar()
+  override fun onReceive(c: Context, i: Intent) {
+    if (i.action != Alarmes.RESUMO) return Nucleo.de(c).retomar()
+    val fim = goAsync()
+    thread { try { Nucleo.de(c).avisarResumo() } finally { fim.finish() } }
+  }
 }
 
 object Avisos {
   private const val CANAL = "contagens"
+  private const val RESUMO = "resumo"
 
   fun doEvento(c: Context, e: Evento) = when (e) {
     Evento.EsperaPronta -> mostrar(c, 1, "Os 30 minutos passaram", "Se a vontade também passou, é só manter como está.", "lockin://espera")
@@ -47,14 +68,18 @@ object Avisos {
   fun limitePerto(c: Context, nome: String, minutos: Int) =
     mostrar(c, 3, "$nome: faltam $minutos min", "Depois disso, só amanhã.", "lockin://")
 
-  private fun mostrar(c: Context, id: Int, titulo: String, texto: String, destino: String) {
+  fun semana(c: Context, s: Semana) =
+    mostrar(c, 4, "Sua semana: ${Textos.dur(s.total)} de tela", Textos.semana(s), "lockin://semana", RESUMO)
+
+  private fun mostrar(c: Context, id: Int, titulo: String, texto: String, destino: String, canal: String = CANAL) {
     val avisos = NotificationManagerCompat.from(c)
     if (!avisos.areNotificationsEnabled()) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      avisos.createNotificationChannel(NotificationChannel(CANAL, "Contagens e limites", NotificationManager.IMPORTANCE_HIGH))
+      avisos.createNotificationChannel(if (canal == RESUMO) NotificationChannel(RESUMO, "Resumo da semana", NotificationManager.IMPORTANCE_DEFAULT)
+        else NotificationChannel(CANAL, "Contagens e limites", NotificationManager.IMPORTANCE_HIGH))
     }
     val abrir = PendingIntent.getActivity(c, id, abrirApp(c, destino), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val aviso = NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.lockin_aviso).setColor(0xFF003153.toInt())
+    val aviso = NotificationCompat.Builder(c, canal).setSmallIcon(R.drawable.lockin_aviso).setColor(0xFF003153.toInt())
       .setContentTitle(titulo).setContentText(texto).setContentIntent(abrir).setAutoCancel(true)
       .setPriority(NotificationCompat.PRIORITY_HIGH).build()
     try { avisos.notify(id, aviso) } catch (_: SecurityException) { /* permissão retirada nesse meio tempo */ }

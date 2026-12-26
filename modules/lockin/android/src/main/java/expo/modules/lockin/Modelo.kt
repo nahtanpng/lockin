@@ -73,6 +73,8 @@ data class Estado(
   val pausaFim: Long? = null,
   val meta: Int = 240,
   val aviso: Boolean = true,
+  /** Notificação com o resumo, aos domingos. */
+  val resumo: Boolean = true,
   val tema: String = "escuro",
   /** Já passou pela configuração da primeira abertura. */
   val configurado: Boolean = false,

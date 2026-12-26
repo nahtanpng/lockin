@@ -246,6 +246,6 @@ class RegrasTest {
       "meta":120,"aviso":true,"tema":"escuro","configurado":true,"tentativas":[]}"""
     val lido = Json.estado(org.json.JSONObject(antigo))
     assertEquals(Regra.BLOQUEADO, lido.regraDe("com.instagram.android").regra)
-    assertTrue(lido.grupos.isEmpty() && lido.meta == 120 && lido.configurado)
+    assertTrue(lido.grupos.isEmpty() && lido.resumo && lido.meta == 120 && lido.configurado)
   }
 }

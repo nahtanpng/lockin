@@ -45,10 +45,12 @@ class Nucleo private constructor(private val contexto: Context) {
   @Synchronized
   fun retomar() {
     val e = estado()
+    Alarmes.agendarResumo(contexto, e.resumo)
     Alarmes.reagendar(contexto, Regras.proximoInstante(e, relogio.agora())?.let { relogio.faltaReal(it) })
   }
 
   private fun gravar(novo: Estado, eventos: List<Evento> = emptyList()) {
+    if (novo.resumo != estado.resumo) Alarmes.agendarResumo(contexto, novo.resumo)
     estado = novo
     loja.salvar(novo, relogio.marcar())
     Alarmes.reagendar(contexto, Regras.proximoInstante(novo, relogio.agora())?.let { relogio.faltaReal(it) })
@@ -92,11 +94,12 @@ class Nucleo private constructor(private val contexto: Context) {
   fun somarFoco() = aplicar(Regras::somarFoco)
   fun encerrarFoco() = aplicar(Regras::encerrarFoco)
 
-  fun ajustar(meta: Int?, aviso: Boolean?, tema: String?) = aplicar { e, _ ->
+  fun ajustar(meta: Int?, aviso: Boolean?, tema: String?, resumo: Boolean?) = aplicar { e, _ ->
     Regras.Saida(
       e.copy(
         meta = (meta ?: e.meta).coerceIn(30, 720),
         aviso = aviso ?: e.aviso,
+        resumo = resumo ?: e.resumo,
         tema = tema?.takeIf { it == "claro" || it == "escuro" } ?: e.tema,
       ),
       Resultado.APLICADA,
@@ -218,7 +221,7 @@ class Nucleo private constructor(private val contexto: Context) {
       } ?: JSONObject.NULL)
       .put("focoMs", e.focoFim?.let { it - agora } ?: JSONObject.NULL)
       .put("pausaMs", e.pausaFim?.let { it - agora } ?: JSONObject.NULL)
-      .put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("tema", e.tema).put("configurado", e.configurado)
+      .put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("resumo", e.resumo).put("tema", e.tema).put("configurado", e.configurado)
       .put("fator", relogio.fator).put("depuracao", depuracao)
       .put("permissoes", Permissoes.todas(contexto, uso))
   }
@@ -253,6 +256,48 @@ class Nucleo private constructor(private val contexto: Context) {
       desde = inicio,
       hora = System.currentTimeMillis() / (60 * MINUTO),
     ).also { ultimoResumo = it }
+  }
+
+  /** A semana de `atras` semanas atrás; 0 é a atual, que inclui o dia de hoje até agora. */
+  fun semana(atras: Int): Semana {
+    val e = estado()
+    val lista = apps.lista()
+    val historico = uso.historico()
+    val fechados = fecharDias(e, lista)
+    val hoje = uso.hoje(10_000).porApp
+    val posicaoDeHoje = Dias.posicao(Uso.diaEMinuto().first)
+    fun distancia(posicao: Int, semanas: Int) = posicaoDeHoje - posicao + 7 * semanas
+    fun dia(d: Int): Dia? = when {
+      d > 0 -> fechados[Uso.chaveDoDia(d)]
+      d < 0 || !uso.permitido() -> null
+      else -> Dia(Math.round(lista.sumOf { hoje[it.id] ?: 0 } / MINUTO.toDouble()).toInt(), e.meta, tentativasDeHoje())
+    }
+    fun dias(semanas: Int) = (0..6).map { dia(distancia(it, semanas)) }
+
+    val periodo = (0..6).map { distancia(it, atras) }
+    val porApp = lista.map { a ->
+      a to periodo.sumOf { d ->
+        if (d == 0) Math.round((hoje[a.id] ?: 0) / MINUTO.toDouble()).toInt() else if (d < 0) 0 else historico[Uso.chaveDoDia(d)]?.get(a.id) ?: 0
+      }
+    }
+    val encerrados = if (atras > 0) 7 else posicaoDeHoje
+    val atual = dias(atras)
+    return Semana(atual, encerrados, Dias.diferenca(atual, dias(atras + 1), encerrados),
+      porApp.filter { it.second > 0 }.sortedByDescending { it.second })
+  }
+
+  fun semanaJson(atras: Int): JSONObject = semana(atras.coerceIn(0, 6)).let { s ->
+    JSONObject().put("total", s.total).put("naMeta", s.naMeta).put("comRegistro", s.comRegistro).put("tentativas", s.tentativas)
+      .put("encerrados", s.encerrados).put("diferenca", s.diferenca ?: JSONObject.NULL)
+      .put("dias", JSONArray(s.dias.map { d -> d?.let { JSONObject().put("total", it.total).put("meta", it.meta) } ?: JSONObject.NULL }))
+      .put("apps", JSONArray(s.apps.take(5).map { (a, min) -> JSONObject().put("id", a.id).put("min", min) }))
+  }
+
+  /** Domingo à noite: mostra o resultado e marca o próximo. */
+  fun avisarResumo() {
+    val e = estado()
+    if (e.resumo && e.configurado) semana(0).takeIf { it.comRegistro > 0 && uso.permitido() }?.let { Avisos.semana(contexto, it) }
+    Alarmes.agendarResumo(contexto, e.resumo)
   }
 
   /** Dados para a frase do bloqueio. Usa o último resumo, porque a tela não pode esperar uma medição nova. */
