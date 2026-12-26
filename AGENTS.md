@@ -1,3 +1,16 @@
+# Lock!n
+
+App Android (só Android, APK pessoal) que bloqueia apps e exige 30 minutos de espera para afrouxar uma regra. Código, comentários e textos em português. Visão geral e comandos no `README.md`.
+
+- **Kotlin é a única fonte da verdade.** Regras e estado ficam em `modules/lockin/android`. O JS lê `painel()` e envia comandos; nunca decide se algo está liberado.
+- `Regras.kt`, `Relogio.kt` e `Sessoes.kt` são puros e testados com JUnit. Regra nova entra ali, com teste.
+- Todo afrouxamento passa pela espera. Um caminho novo que libere algo na hora é um defeito.
+- Janelas flutuantes de outros apps também geram eventos de acessibilidade. Só uma Activity conta como "app em uso" (`Apps.temTela`).
+- Ao testar por adb, não use `am force-stop app.lockin`: desliga o serviço de acessibilidade.
+- Commits em Conventional Commits.
+
+---
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data

@@ -1,56 +1,56 @@
-# Welcome to your Expo app 👋
+# Lock!n
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App Android de controle de tempo de tela. Ele mede o uso, bloqueia apps (sempre, por horário ou por limite diário) e faz você esperar **30 minutos** para afrouxar qualquer regra. Apertar uma regra vale na hora.
 
-## Get started
+Feito com React Native, Expo, Tailwind (Uniwind) e um módulo nativo em Kotlin. É para uso pessoal, instalado por APK.
 
-1. Install dependencies
+## Rodar
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Precisa de Node, [mise](https://mise.jdx.dev) (instala o JDK 17) e do Android SDK em `~/Android/Sdk`.
 
 ```bash
-npm run reset-project
+npm install
+mise install
+npm run android      # compila, instala no celular conectado e abre o Metro
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+O app não roda no Expo Go, por causa do módulo nativo.
 
-### Other setup steps
+No celular, libere na própria tela de permissões do app: acessibilidade, acesso ao uso, notificações e bateria. No Android 13 ou mais novo, pode ser preciso antes tocar em "Permitir configurações restritas" nas informações do app.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+> **Não use "Forçar parada" no Lock!n:** o Android desliga o serviço de acessibilidade e os bloqueios param até você ligar de novo.
 
-## Learn more
+## Gerar o APK
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm run apk
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Na primeira vez o script cria a chave de assinatura em `~/.local/share/lockin-chave`. **Guarde uma cópia dessa pasta:** sem ela não dá para atualizar o app sem desinstalar e perder os dados.
 
-## Join the community
+As versões de desenvolvimento e de release têm assinaturas diferentes. Para trocar uma pela outra é preciso desinstalar.
 
-Join our community of developers creating universal apps.
+## Verificar
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npm test             # formatadores e geometria
+npm run test:nativo  # regras de bloqueio, espera e relógio
+npm run tipos
+npm run lint
+```
+
+Na versão de desenvolvimento, Ajustes tem um botão que acelera o tempo 60×: a espera de 30 minutos passa em 30 segundos.
+
+## Como funciona
+
+- **Kotlin decide, React Native mostra.** O estado e as regras ficam em `modules/lockin`, porque o bloqueio precisa funcionar com o app fechado.
+- **Detecção:** um serviço de acessibilidade recebe a troca de app. Ele lê só o nome do pacote e da janela, nunca o conteúdo.
+- **Bloqueio:** uma tela nativa cobre o app, que vai para o fundo.
+- **Medição:** `UsageStatsManager` do Android.
+- **Espera:** usa o relógio interno do aparelho, então mudar a hora não adianta.
+
+## Limites conhecidos
+
+- Desinstalar o app ou desligar a acessibilidade fura a espera.
+- Vídeo em janela flutuante não é bloqueado.
+- Mudar a data do aparelho zera o limite diário.
