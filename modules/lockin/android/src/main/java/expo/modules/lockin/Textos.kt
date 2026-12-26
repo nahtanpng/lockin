@@ -19,11 +19,18 @@ object Textos {
   fun meta(total: Int, meta: Int) = if (total <= meta) "meta de ${dur(meta)}" else "${dur(total - meta)} além da meta"
   fun metaCurta(total: Int, meta: Int) = if (total <= meta) "meta ${dur(meta)}" else "+${dur(total - meta)}"
 
+  /** Linha pequena do widget de frase. */
+  fun rodape(r: Resumo): String {
+    if (!r.permitido) return SEM_ACESSO
+    val dias = if (r.sequencia == 0) "" else ", ${r.sequencia} ${if (r.sequencia == 1) "dia" else "dias seguidos"} na meta"
+    return "${dur(r.minutos)} hoje$dias"
+  }
+
   /** O que o leitor de tela fala no lugar da imagem do widget. */
-  fun widget(r: Resumo, comApps: Boolean): String {
+  fun widget(r: Resumo): String {
     if (!r.permitido) return SEM_ACESSO
     val total = "${dur(r.minutos)} de tela hoje, ${meta(r.minutos, r.meta)}."
-    if (!comApps || r.apps.isEmpty()) return total
+    if (r.apps.isEmpty()) return total
     return total + r.apps.take(6).joinToString(", ", " ", ".") { "${it.nome} ${dur(Math.round(it.minutos))}" }
   }
 

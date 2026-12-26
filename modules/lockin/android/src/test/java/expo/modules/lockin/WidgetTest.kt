@@ -24,10 +24,10 @@ class WidgetTest {
   private val densidade = 3f
   private val pasta = File("build/widgets").apply { mkdirs() }
 
-  private fun resumo(minutos: Int = 134, meta: Int = 180, tema: String = "escuro", permitido: Boolean = true, apps: List<AppUsado> = usados): Resumo {
+  private fun resumo(minutos: Int = 134, meta: Int = 180, tema: String = "escuro", permitido: Boolean = true, apps: List<AppUsado> = usados, sequencia: Int = 4): Resumo {
     val blocos = FloatArray(BLOCOS)
     mapOf(28 to 6f, 29 to 12f, 33 to 4f, 36 to 9f, 48 to 15f, 49 to 14f, 50 to 8f, 60 to 5f, 66 to 11f, 70 to 15f, 71 to 15f, 72 to 13f, 74 to 7f).forEach { (i, v) -> blocos[i] = v }
-    return Resumo(permitido, minutos, meta, blocos, 75, setOf(52, 53, 62), apps, tema)
+    return Resumo(permitido, minutos, meta, blocos, 75, setOf(52, 53, 62), apps, tema, 3, sequencia, 0, 7)
   }
 
   private fun desenho(tema: String) = DesenhoWidget(densidade, Visual.cores(tema), { Typeface.createFromFile("../../../assets/fonts/$it.ttf") }) { id ->
@@ -53,6 +53,7 @@ class WidgetTest {
     for (tema in listOf("escuro", "claro")) {
       val d = desenho(tema)
       salvar("hoje_2x2_$tema", d.hoje(px(165), px(180), resumo(tema = tema)), tema)
+      salvar("frase_4x1_$tema", d.frase(px(345), px(82), resumo(tema = tema)), tema)
       salvar("apps_4x2_$tema", d.apps(px(345), px(180), resumo(258, 120, tema)), tema)
     }
     val d = desenho("escuro")
@@ -62,7 +63,10 @@ class WidgetTest {
     salvar("sem_uso", d.apps(px(345), px(180), resumo(0, 120, apps = emptyList())), "escuro")
     salvar("sem_acesso", d.hoje(px(165), px(180), resumo(permitido = false)), "escuro")
     salvar("minimo", d.hoje(px(110), px(110), resumo(1439, 30)), "escuro")
-    salvar("previa_hoje", d.hoje(px(165), px(165), resumo()), "escuro")
+    salvar("frase_2x1", d.frase(px(165), px(82), resumo(sequencia = 0)), "escuro")
+    salvar("frase_sem_acesso", d.frase(px(345), px(82), resumo(permitido = false)), "escuro")
+    salvar("previa_frase", d.frase(px(345), px(82), resumo()), "escuro")
+    salvar("previa_hoje", d.hoje(px(165), px(180), resumo()), "escuro")
     salvar("previa_apps", d.apps(px(345), px(165), resumo()), "escuro")
   }
 
@@ -75,15 +79,18 @@ class WidgetTest {
     for ((l, a) in listOf(1 to 1, 40 to 400, 1600 to 60)) {
       desenho("escuro").hoje(l, a, resumo())
       desenho("escuro").apps(l, a, resumo())
+      desenho("escuro").frase(l, a, resumo())
     }
   }
 
   @Test fun `textos da meta e do leitor de tela`() {
     assertEquals("meta 2h", Textos.metaCurta(120, 120))
     assertEquals("+2h18", Textos.metaCurta(258, 120))
-    assertEquals("4h18 de tela hoje, 2h18 além da meta.", Textos.widget(resumo(258, 120), comApps = false))
-    assertEquals("2h14 de tela hoje, meta de 3h. Vídeos 58 min, Mensagens 31 min.", Textos.widget(resumo(apps = usados.take(2)), comApps = true))
-    assertEquals(Textos.SEM_ACESSO, Textos.widget(resumo(permitido = false), comApps = true))
+    assertEquals("4h18 de tela hoje, 2h18 além da meta.", Textos.widget(resumo(258, 120, apps = emptyList())))
+    assertEquals("2h14 de tela hoje, meta de 3h. Vídeos 58 min, Mensagens 31 min.", Textos.widget(resumo(apps = usados.take(2))))
+    assertEquals("2h14 hoje, 4 dias seguidos na meta", Textos.rodape(resumo()))
+    assertEquals("2h14 hoje", Textos.rodape(resumo(sequencia = 0)))
+    assertEquals(Textos.SEM_ACESSO, Textos.widget(resumo(permitido = false)))
   }
 
   private companion object {

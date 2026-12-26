@@ -35,7 +35,7 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "test": "vitest run src",
-    "previas": "npm run test:nativo && for n in hoje apps; do cp modules/lockin/android/build/widgets/previa_$n.png modules/lockin/android/src/main/res/drawable-nodpi/lockin_previa_$n.png; done",
+    "previas": "npm run test:nativo && for n in hoje apps frase; do cp modules/lockin/android/build/widgets/previa_$n.png modules/lockin/android/src/main/res/drawable-nodpi/lockin_previa_$n.png; done",
     "test:nativo": "cd android && mise exec -- ./gradlew :lockin:testDebugUnitTest",
     "tipos": "tsc --noEmit",
     "lint": "expo lint",

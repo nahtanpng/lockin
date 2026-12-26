@@ -49,5 +49,11 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/lockin_widget_apps" />
     </receiver>
+    <receiver android:name=".WidgetFrase" android:exported="false" android:label="Frase">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/lockin_widget_frase" />
+    </receiver>
   </application>
 </manifest>

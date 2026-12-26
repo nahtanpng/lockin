@@ -29,19 +29,24 @@ class DesenhoWidget(
 ) {
   private fun dp(n: Number) = n.toFloat() * densidade
 
-  /** Só o mostrador do dia. */
+  /** Mostrador do dia com os apps mais usados embaixo; baixo demais, fica só o mostrador. */
   fun hoje(largura: Int, altura: Int, r: Resumo): Bitmap = desenhar(largura, altura, r) { c ->
-    val lado = min(largura, altura) - dp(16)
-    mostrador(c, (largura - lado) / 2, (altura - lado) / 2, lado, r)
+    val rodape = if (r.apps.isEmpty() || altura < dp(150)) 0f else dp(44)
+    val lado = min(largura.toFloat(), altura - rodape) - dp(if (rodape > 0) 12 else 16)
+    val topo = (altura - rodape - lado) / 2
+    mostrador(c, (largura - lado) / 2, topo, lado, r)
+    if (rodape > 0) fileira(c, dp(12), largura - dp(12), altura - rodape - dp(4), r)
   }
 
-  /** Mostrador e apps mais usados: lado a lado, empilhados se for alto, ou só o total e a lista se for estreito. */
+  /** Mostrador e apps mais usados: lado a lado, empilhados com a frase se for alto, ou só o total e a lista se for estreito. */
   fun apps(largura: Int, altura: Int, r: Resumo): Bitmap = desenhar(largura, altura, r) { c ->
     val margem = dp(16)
     if (altura >= dp(270)) {
-      val lado = min(altura * 0.52f, largura - dp(16))
+      val pe = altura - margem - dp(38)
+      val lado = min(altura * 0.46f, largura - dp(16))
       mostrador(c, (largura - lado) / 2, dp(8), lado, r)
-      lista(c, RectF(margem, lado + dp(12), largura - margem, altura - margem), r)
+      lista(c, RectF(margem, lado + dp(10), largura - margem, pe - dp(10)), r)
+      paragrafo(c, r.frase, RectF(margem, pe, largura - margem, altura - margem), dp(15), cores.acento, centro = true)
     } else if (largura >= dp(250)) {
       val lado = min(altura - dp(16), largura * 0.41f)
       mostrador(c, dp(8), (altura - lado) / 2, lado, r)
@@ -54,10 +59,22 @@ class DesenhoWidget(
     }
   }
 
+  /** A frase da hora e, menor, o total do dia. Não depende da permissão de uso. */
+  fun frase(largura: Int, altura: Int, r: Resumo): Bitmap = createBitmap(largura, altura).also { imagem ->
+    val c = Canvas(imagem)
+    val margem = dp(16)
+    val topo = min(dp(14), altura * 0.14f)
+    val linha = tinta("Archivo-Regular", dp(12), cores.mudo)
+    caber(linha, Textos.rodape(r), largura - 2 * margem)
+    val base = altura - topo - linha.fontMetrics.descent
+    c.drawText(Textos.rodape(r), margem, base, linha)
+    paragrafo(c, r.frase, RectF(margem, topo, largura - margem, base - linha.textSize - dp(4)), dp(24), cores.texto, centro = false)
+  }
+
   private fun desenhar(largura: Int, altura: Int, r: Resumo, corpo: (Canvas) -> Unit): Bitmap {
     val imagem = createBitmap(largura, altura)
     val c = Canvas(imagem)
-    if (r.permitido) corpo(c) else frase(c, Textos.SEM_ACESSO, RectF(dp(16), dp(16), largura - dp(16), altura - dp(16)), centro = true)
+    if (r.permitido) corpo(c) else aviso(c, Textos.SEM_ACESSO, RectF(dp(16), dp(16), largura - dp(16), altura - dp(16)), centro = true)
     return imagem
   }
 
@@ -93,8 +110,29 @@ class DesenhoWidget(
     drawText(meta, 160f, base + vao + altura(pequeno), pequeno)
   }
 
+  /** Ícone e tempo dos apps mais usados, em colunas. */
+  private fun fileira(c: Canvas, x: Float, direita: Float, y: Float, r: Resumo) {
+    val linhas = r.apps.take(((direita - x) / dp(46)).toInt().coerceIn(1, 5).coerceAtMost(if (direita - x < dp(230)) 3 else 5))
+    val coluna = min(dp(68), (direita - x) / linhas.size)
+    var meio = (x + direita - coluna * (linhas.size - 1)) / 2
+    val tempo = tinta("ArchivoCondensed-SemiBold", dp(13), cores.texto, Paint.Align.CENTER)
+    for (a in linhas) {
+      marca(c, a, meio - dp(11), y, dp(22))
+      c.drawText(Textos.dur(Math.round(a.minutos)), meio, y + dp(27) + altura(tempo), tempo)
+      meio += coluna
+    }
+  }
+
+  private fun marca(c: Canvas, a: AppUsado, x: Float, y: Float, lado: Float) {
+    icone(a.id)?.let {
+      val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { if (a.barrado) alpha = 102 }
+      c.drawBitmap(it, null, RectF(x, y, x + lado, y + lado), p)
+    }
+    if (a.barrado) cadeado(c, x + lado - dp(3), y + lado - dp(4))
+  }
+
   private fun lista(c: Canvas, area: RectF, r: Resumo) {
-    if (r.apps.isEmpty()) return frase(c, Textos.SEM_USO, area, centro = false)
+    if (r.apps.isEmpty()) return aviso(c, Textos.SEM_USO, area, centro = false)
     val cabem = (area.height() / dp(34)).toInt().coerceIn(1, 6)
     val linhas = r.apps.take(cabem)
     val passo = min(dp(46), area.height() / linhas.size)
@@ -110,11 +148,7 @@ class DesenhoWidget(
     val risco = dp(2)
     val lado = min(dp(24), passo - risco - dp(6))
     val meio = y + (passo - risco) / 2
-    icone(a.id)?.let {
-      val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { if (a.barrado) alpha = 102 }
-      c.drawBitmap(it, null, RectF(x, meio - lado / 2, x + lado, meio + lado / 2), p)
-    }
-    if (a.barrado) cadeado(c, x + lado - dp(3), meio + lado / 2 - dp(4))
+    marca(c, a, x, meio - lado / 2, lado)
 
     val tempo = tinta("ArchivoCondensed-SemiBold", dp(18), cores.texto, Paint.Align.RIGHT)
     val duracao = Textos.dur(Math.round(a.minutos))
@@ -141,11 +175,21 @@ class DesenhoWidget(
     drawPath(PathParser.createPathFromPathData("M8 11V8a4 4 0 0 1 8 0v3"), p.apply { style = Paint.Style.STROKE; strokeWidth = 2.6f })
   }
 
-  private fun frase(c: Canvas, texto: String, area: RectF, centro: Boolean) {
-    val p = tinta("Archivo-SemiBold", dp(14), cores.mudo)
-    val bloco = StaticLayout.Builder.obtain(texto, 0, texto.length, p, area.width().toInt().coerceAtLeast(1))
+  private fun aviso(c: Canvas, texto: String, area: RectF, centro: Boolean) =
+    paragrafo(c, texto, area, dp(14), cores.mudo, centro)
+
+  /** Texto em até duas linhas (ou quantas couberem), no maior tamanho que cabe na área. */
+  private fun paragrafo(c: Canvas, texto: String, area: RectF, maior: Float, cor: Int, centro: Boolean) {
+    val largura = area.width().toInt().coerceAtLeast(1)
+    var p = tinta("Archivo-SemiBold", maior, cor)
+    fun bloco() = StaticLayout.Builder.obtain(texto, 0, texto.length, p, largura).setIncludePad(false)
       .setAlignment(if (centro) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL).build()
-    c.withSave { translate(area.left, area.centerY() - bloco.height / 2f); bloco.draw(this) }
+    var b = bloco()
+    while ((b.height > area.height() || b.lineCount > 3) && p.textSize > dp(9)) {
+      p = tinta("Archivo-SemiBold", p.textSize - dp(1), cor)
+      b = bloco()
+    }
+    c.withSave { translate(area.left, area.top + (area.height() - b.height) / 2); b.draw(this) }
   }
 
   private fun angulo(i: Int) = ((i + 0.5) / BLOCOS * 2 * PI - PI / 2).toFloat()

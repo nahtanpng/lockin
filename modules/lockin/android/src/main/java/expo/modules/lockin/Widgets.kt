@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -24,7 +25,15 @@ class Resumo(
   val tentativas: Set<Int>,
   val apps: List<AppUsado>,
   val tema: String,
-)
+  val totalTentativas: Int,
+  val sequencia: Int,
+  /** Início do dia a que os números se referem. */
+  val desde: Long,
+  /** Horas corridas, que escolhem a frase. */
+  val hora: Long,
+) {
+  val frase get() = Frases.daHora(DadosDaFrase(minutos, meta, totalTentativas, sequencia), hora)
+}
 
 /** Atualiza os widgets da tela inicial, sempre fora da thread principal. */
 object Widgets {
@@ -50,28 +59,30 @@ object Widgets {
     val gerente = AppWidgetManager.getInstance(c) ?: return
     val hoje = gerente.getAppWidgetIds(ComponentName(c, WidgetHoje::class.java))
     val apps = gerente.getAppWidgetIds(ComponentName(c, WidgetApps::class.java))
-    if (hoje.isEmpty() && apps.isEmpty()) return
+    val frase = gerente.getAppWidgetIds(ComponentName(c, WidgetFrase::class.java))
     ultima = SystemClock.elapsedRealtime()
-
+    // Mesmo sem widgets: a tela de bloqueio cita os números deste resumo.
     val r = Nucleo.de(c).resumo()
+    if (hoje.isEmpty() && apps.isEmpty() && frase.isEmpty()) return
     val desenho = DesenhoWidget(c.resources.displayMetrics.density, Visual.cores(r.tema), { Visual.fonte(c, it) }) { id ->
       runCatching { c.packageManager.getApplicationIcon(id).toBitmap(LADO_ICONE, LADO_ICONE) }.getOrNull()
     }
     val destino = if (r.permitido) "lockin://" else "lockin://permissoes"
     val abrir = PendingIntent.getActivity(c, 10, Avisos.abrirApp(c, destino), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    fun publicar(id: Int, comApps: Boolean) {
+    fun publicar(id: Int, texto: String, imagem: (Int, Int) -> Bitmap) {
       val (largura, altura) = tamanho(c, gerente, id)
       gerente.updateAppWidget(id, RemoteViews(c.packageName, R.layout.lockin_widget).apply {
         setInt(android.R.id.background, "setBackgroundResource",
           if (r.tema == "claro") R.drawable.lockin_widget_claro else R.drawable.lockin_widget_escuro)
-        setImageViewBitmap(R.id.lockin_desenho, if (comApps) desenho.apps(largura, altura, r) else desenho.hoje(largura, altura, r))
-        setContentDescription(android.R.id.background, Textos.widget(r, comApps))
+        setImageViewBitmap(R.id.lockin_desenho, imagem(largura, altura))
+        setContentDescription(android.R.id.background, texto)
         setOnClickPendingIntent(android.R.id.background, abrir)
       })
     }
-    hoje.forEach { publicar(it, comApps = false) }
-    apps.forEach { publicar(it, comApps = true) }
+    hoje.forEach { publicar(it, Textos.widget(r)) { l, a -> desenho.hoje(l, a, r) } }
+    apps.forEach { publicar(it, Textos.widget(r)) { l, a -> desenho.apps(l, a, r) } }
+    frase.forEach { publicar(it, "${r.frase} ${Textos.rodape(r)}") { l, a -> desenho.frase(l, a, r) } }
   }
 
   /** Tamanho em pixels com o celular em pé. */
@@ -101,3 +112,4 @@ abstract class WidgetLockin : AppWidgetProvider() {
 
 class WidgetHoje : WidgetLockin()
 class WidgetApps : WidgetLockin()
+class WidgetFrase : WidgetLockin()

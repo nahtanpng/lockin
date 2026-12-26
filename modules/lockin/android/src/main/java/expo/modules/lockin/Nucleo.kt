@@ -23,6 +23,7 @@ class Nucleo private constructor(private val contexto: Context) {
   private var estado = loja.lerEstado()
   private val principal = Handler(Looper.getMainLooper())
   private var dias = loja.lerDias()
+  @Volatile private var ultimoResumo: Resumo? = null
   private val ouvintes = CopyOnWriteArraySet<Ouvinte>()
 
   val apps = Apps(contexto)
@@ -110,7 +111,7 @@ class Nucleo private constructor(private val contexto: Context) {
     Regras.Saida(e.copy(tentativas = recentes + Tentativa(app, System.currentTimeMillis())), Resultado.APLICADA)
   }
 
-  fun tentativasDeHoje(app: String) = estado().tentativas.count { it.app == app && it.quando >= Uso.inicioDoDia(0) }
+  fun tentativasDeHoje(app: String? = null) = estado().tentativas.count { (app == null || it.app == app) && it.quando >= Uso.inicioDoDia(0) }
 
   /** Por que o app deve ser barrado agora. O timer vale mesmo com a proteção desligada. */
   fun motivo(app: String, usoMs: Long): Motivo? {
@@ -207,22 +208,35 @@ class Nucleo private constructor(private val contexto: Context) {
     val (dia, minuto) = Uso.diaEMinuto()
     val inicio = Uso.inicioDoDia(0)
     val blocos = FloatArray(BLOCOS)
-    val usados = apps.lista().mapNotNull { a ->
+    val lista = apps.lista()
+    val usados = lista.mapNotNull { a ->
       hoje.blocos[a.id]?.forEachIndexed { i, ms -> blocos[i] += ms / MINUTO.toFloat() }
       val ms = hoje.porApp[a.id] ?: 0
       if (ms < MINUTO / 2) null
       else AppUsado(a.id, a.nome, ms / MINUTO.toFloat(), !a.fixo && Regras.motivo(e, a.id, ms, dia, minuto, agora) != null)
     }
+    val minutos = Math.round(blocos.sum())
     return Resumo(
       permitido = uso.permitido(),
-      minutos = Math.round(blocos.sum()),
+      minutos = minutos,
       meta = e.meta,
       blocos = blocos,
       blocoAgora = minuto / 15,
       tentativas = e.tentativas.filter { it.quando >= inicio }.map { blocoDe(it, inicio) }.toSet(),
       apps = usados.sortedByDescending { it.minutos },
       tema = e.tema,
-    )
+      totalTentativas = e.tentativas.count { it.quando >= inicio },
+      sequencia = sequencia(e, lista, minutos),
+      desde = inicio,
+      hora = System.currentTimeMillis() / (60 * MINUTO),
+    ).also { ultimoResumo = it }
+  }
+
+  /** Dados para a frase do bloqueio. Usa o último resumo, porque a tela não pode esperar uma medição nova. */
+  fun dadosDaFrase(app: String): DadosDaFrase {
+    val r = ultimoResumo?.takeIf { it.desde == Uso.inicioDoDia(0) } ?: return DadosDaFrase(0, 0, tentativasDeHoje(), 0)
+    val usado = r.apps.find { it.id == app }?.minutos ?: 0f
+    return DadosDaFrase(r.minutos, r.meta, tentativasDeHoje(), r.sequencia, apps.nome(app), Math.round(usado))
   }
 
   private fun blocoDe(t: Tentativa, inicio: Long) = ((t.quando - inicio) / BLOCO).toInt().coerceAtMost(BLOCOS - 1)
