@@ -19,6 +19,14 @@ object Textos {
   fun meta(total: Int, meta: Int) = if (total <= meta) "meta de ${dur(meta)}" else "${dur(total - meta)} além da meta"
   fun metaCurta(total: Int, meta: Int) = if (total <= meta) "meta ${dur(meta)}" else "+${dur(total - meta)}"
 
+  /** Corpo da notificação de domingo. */
+  fun semana(s: Semana): String {
+    val meta = "${s.naMeta} de ${s.comRegistro} ${if (s.comRegistro == 1) "dia" else "dias"} na meta."
+    val d = s.diferenca ?: return meta
+    val comparado = if (d == 0) "Igual à semana passada" else "${dur(Math.abs(d))} a ${if (d < 0) "menos" else "mais"} que na semana passada"
+    return "$meta $comparado${if (s.encerrados == 6) ", até sábado" else ""}."
+  }
+
   /** Linha pequena do widget de frase. */
   fun rodape(r: Resumo): String {
     if (!r.permitido) return SEM_ACESSO

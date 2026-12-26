@@ -18,6 +18,31 @@ class TempoTest {
     assertEquals(1, Dias.sequencia(listOf(Dia(0, 120, 0)), 0, 120))
   }
 
+  @Test fun `semana compara so os dias encerrados das duas`() {
+    fun d(total: Int) = Dia(total, 120, 1)
+    val passada = List(7) { d(100) }
+    val atual = listOf(d(80), d(130), d(5), null, null, null, null)
+    assertEquals(10, Dias.diferenca(atual, passada, 2))
+    assertNull(Dias.diferenca(atual, passada, 0))
+    assertNull(Dias.diferenca(atual, listOf(null) + passada.drop(1), 2))
+    assertNull(Dias.diferenca(listOf(null) + atual.drop(1), passada, 2))
+    assertEquals(listOf(6, 0, 5), listOf(0, 1, 6).map(Dias::posicao))
+
+    val s = Semana(atual, 2, 10, emptyList())
+    assertEquals(listOf(215, 3, 2, 3), listOf(s.total, s.comRegistro, s.naMeta, s.tentativas))
+    assertEquals("2 de 3 dias na meta. 10 min a mais que na semana passada.", Textos.semana(s))
+    assertEquals("2 de 3 dias na meta. 1h05 a menos que na semana passada, até sábado.", Textos.semana(Semana(atual, 6, -65, emptyList())))
+    assertEquals("2 de 3 dias na meta.", Textos.semana(Semana(atual, 0, null, emptyList())))
+  }
+
+  @Test fun `resumo cai no proximo domingo as 20h`() {
+    fun em(dia: Int, hora: Int) = java.util.GregorianCalendar(2026, 11, dia, hora, 0)
+    val domingo = em(27, 20).timeInMillis
+    assertEquals(domingo, Dias.proximoResumo(em(26, 23)))
+    assertEquals(domingo, Dias.proximoResumo(em(27, 19)))
+    assertEquals(java.util.GregorianCalendar(2027, 0, 3, 20, 0).timeInMillis, Dias.proximoResumo(em(27, 20)))
+  }
+
   @Test fun `dias sobrevivem ao JSON`() {
     val dias = mapOf("2026-12-25" to Dia(100, 120, 2), "2026-12-26" to Dia(0, 240, 0))
     assertEquals(dias, Json.dias(org.json.JSONObject(Json.dias(dias).toString())))
