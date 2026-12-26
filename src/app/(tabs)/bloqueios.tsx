@@ -1,26 +1,27 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { SectionList, TextInput, View } from 'react-native';
+import { SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Subtitulo, Texto, Titulo, Toque, useCores } from '@/components/base';
+import { Campo, Subtitulo, Texto, Titulo, Toque } from '@/components/base';
 import { LinhaApp } from '@/components/LinhaApp';
+import { LinhaGrupo } from '@/components/LinhaGrupo';
 import { rel, simples } from '@/lib/formato';
-import { concluir, mudar, usePainel, usePassou, type AppMedido } from '@/lib/useLockin';
+import { alvos, concluir, mudar, usePainel, usePassou, type AppMedido } from '@/lib/useLockin';
 
 const livre = (a: AppMedido) => a.regra === 'LIVRE' && !a.horarios.length;
 
 export default function Bloqueios() {
   const p = usePainel();
-  const cores = useCores();
   const { top } = useSafeAreaInsets();
   const [busca, setBusca] = useState('');
-  const passou = usePassou(p.espera !== null || p.apps.some((a) => a.livreMs !== null));
+  const passou = usePassou(p.espera !== null || alvos(p).some((a) => a.livreMs !== null));
 
   const termo = simples(busca.trim());
   const visiveis = p.apps.filter((a) => !a.fixo && simples(a.nome).includes(termo));
-  const grupos = [
+  const secoes = [
     { title: 'Bloqueados', data: visiveis.filter((a) => a.regra === 'BLOQUEADO') },
-    { title: 'Com limite ou horário', data: visiveis.filter((a) => a.regra !== 'BLOQUEADO' && !livre(a)) },
-    { title: 'Livres', data: visiveis.filter(livre) },
+    { title: 'Com limite, horário ou grupo', data: visiveis.filter((a) => a.regra !== 'BLOQUEADO' && (!livre(a) || a.grupo)) },
+    { title: 'Livres', data: visiveis.filter((a) => livre(a) && !a.grupo) },
   ].filter((g) => g.data.length);
 
   const acao = (a: AppMedido) => {
@@ -41,21 +42,22 @@ export default function Bloqueios() {
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       stickySectionHeadersEnabled={false}
-      sections={grupos}
+      sections={secoes}
       keyExtractor={(a) => a.id}
       ListHeaderComponent={
         <View className="gap-4">
           <Titulo nota="Bloquear vale na hora. Liberar leva 30 minutos.">Bloqueios</Titulo>
-          <TextInput
-            value={busca}
-            onChangeText={setBusca}
-            placeholder="Buscar app"
-            accessibilityLabel="Buscar app"
-            placeholderTextColor={cores.mut}
-            selectionColor={cores.acc}
-            autoCorrect={false}
-            className="h-12 rounded-[14px] bg-sunk px-4 font-regular text-base text-ink"
-          />
+          <Campo rotulo="Buscar app" value={busca} onChangeText={setBusca} />
+          {termo ? null : (
+            <View className="mt-2">
+              <Subtitulo>Grupos</Subtitulo>
+              {p.grupos.length ? null : <Texto tam={15} cor="mut" className="mt-1">Junte apps, como os de redes sociais, sob um limite só.</Texto>}
+              {p.grupos.map((g) => <LinhaGrupo key={g.id} grupo={g} passou={passou} />)}
+              <Toque onPress={() => router.navigate({ pathname: '/grupo/editar', params: { id: '', vez: Date.now() } })} className="min-h-12 justify-center">
+                <Texto fonte="semi">+ Criar grupo</Texto>
+              </Toque>
+            </View>
+          )}
         </View>
       }
       ListEmptyComponent={<Texto cor="mut" className="mt-4">Nenhum app com esse nome.</Texto>}

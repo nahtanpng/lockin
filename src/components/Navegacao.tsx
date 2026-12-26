@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { rel, textosEspera } from '@/lib/formato';
-import { usePainel, usePassou } from '@/lib/useLockin';
+import { alvos, usePainel, usePassou } from '@/lib/useLockin';
 import { Texto, Toque, useCores } from './base';
 
 const ABAS = [
@@ -18,7 +18,7 @@ export function Navegacao() {
   const caminho = usePathname();
   const { de } = useGlobalSearchParams<{ de?: string }>();
   const cores = useCores();
-  const atual = caminho.startsWith('/app/') ? (de === 'bloqueios' ? '/bloqueios' : '/') : caminho;
+  const atual = caminho.startsWith('/grupo') ? '/bloqueios' : caminho.startsWith('/app/') ? (de === 'bloqueios' ? '/bloqueios' : '/') : caminho;
   return (
     <View className="bg-bg">
       <FaixaEspera />
@@ -46,11 +46,12 @@ export function Navegacao() {
 }
 
 function FaixaEspera() {
-  const { espera, apps } = usePainel();
+  const p = usePainel();
+  const { espera } = p;
   const passou = usePassou(!!espera);
   if (!espera) return null;
   const falta = 1_800_000 - espera.passouMs - passou;
-  const { acao } = textosEspera(espera, apps.find((a) => a.id === espera.id));
+  const { acao } = textosEspera(espera, alvos(p).find((a) => a.id === espera.id));
   return (
     <Toque onPress={() => router.push('/espera')} className="min-h-14 flex-row items-center justify-between gap-3 bg-prussia px-6">
       <Texto fonte="semi" cor="claro" numberOfLines={1} className="flex-1">{falta > 0 ? acao : 'Espera concluída'}</Texto>

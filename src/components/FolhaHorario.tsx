@@ -27,8 +27,10 @@ export function FolhaHorario({ app, indice, fechar }: { app: AppMedido; indice: 
   const lista = novo ? [...app.horarios, h] : app.horarios.map((x, i) => (i === indice ? h : x));
   const solta = !invalido && afrouxa(app.id, { horarios: lista });
 
-  let nota = app.regra === 'LIMITE' ? `Fora dele, vale o limite de ${dur(app.lim)} por dia.` : 'Fora dele, o app fica sem limite.';
-  if (app.regra === 'BLOQUEADO') nota = 'Por enquanto o app segue bloqueado o dia todo.';
+  const grupo = 'membros' in app;
+  const sujeito = grupo ? 'os apps ficam' : 'o app fica';
+  let nota = app.regra === 'LIMITE' ? `Fora dele, vale o limite de ${dur(app.lim)} por dia.` : `Fora dele, ${sujeito} sem limite.`;
+  if (app.regra === 'BLOQUEADO') nota = `Por enquanto ${grupo ? 'o grupo' : 'o app'} segue bloqueado o dia todo.`;
   if (vazio) nota = 'Escolha pelo menos um dia.';
   else if (igual) nota = 'O início e o fim precisam ser diferentes.';
   else if (solta) nota = 'O horário atual continua valendo até a espera acabar.';

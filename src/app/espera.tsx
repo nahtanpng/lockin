@@ -7,13 +7,14 @@ import { Barras } from '@/components/Barras';
 import { Botao, Texto } from '@/components/base';
 import { minutosAcima, rel, textosEspera } from '@/lib/formato';
 import { barrasEspera } from '@/lib/geometria';
-import { atualizar, avisar, concluir, Lockin, usePainel, usePassou } from '@/lib/useLockin';
+import { alvos, atualizar, avisar, concluir, Lockin, usePainel, usePassou } from '@/lib/useLockin';
 
 const TOTAL = 1_800_000;
 const sair = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function EsperaTela() {
-  const { espera, apps } = usePainel();
+  const p = usePainel();
+  const { espera } = p;
   const { ocupada } = useLocalSearchParams<{ ocupada?: string }>();
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -26,13 +27,13 @@ export default function EsperaTela() {
   // Pode abrir pela tela de bloqueio antes da leitura chegar; só sai se de fato não houver espera.
   const vazia = !espera;
   useEffect(() => {
-    if (vazia) atualizar().then((p) => { if (!p.espera) sair(); });
+    if (vazia) atualizar().then((novo) => { if (!novo.espera) sair(); });
   }, [vazia]);
   if (!espera) return <View className="flex-1 bg-prussia" />;
 
   const ms = espera.passouMs + passou;
   const pronta = ms >= TOTAL;
-  const t = textosEspera(espera, apps.find((a) => a.id === espera.id));
+  const t = textosEspera(espera, alvos(p).find((a) => a.id === espera.id));
   const altura = height < 740 ? 140 : 220;
   const { resta, foi } = barrasEspera(ms / 60_000, altura);
   const claro = '#F4F1EA';

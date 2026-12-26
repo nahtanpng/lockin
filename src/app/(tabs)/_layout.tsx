@@ -9,6 +9,8 @@ export default function Abas() {
       <Tabs.Screen name="timer" />
       <Tabs.Screen name="ajustes" />
       <Tabs.Screen name="app/[id]" />
+      <Tabs.Screen name="grupo/[id]" />
+      <Tabs.Screen name="grupo/editar" />
     </Tabs>
   );
 }
