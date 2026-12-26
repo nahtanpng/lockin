@@ -51,6 +51,7 @@ class Nucleo private constructor(private val contexto: Context) {
     loja.salvar(novo, relogio.marcar())
     Alarmes.reagendar(contexto, Regras.proximoInstante(novo, relogio.agora())?.let { relogio.faltaReal(it) })
     eventos.forEach { Avisos.doEvento(contexto, it) }
+    Widgets.atualizar(contexto)
     principal.post { ouvintes.forEach { it.mudou(eventos) } }
   }
 
@@ -158,7 +159,7 @@ class Nucleo private constructor(private val contexto: Context) {
       .put("apps", JSONArray(linhas))
       .put("blocos", JSONArray(blocos.map { it / MINUTO.toDouble() }))
       .put("blocoAgora", minuto / 15)
-      .put("tentativas", JSONArray(e.tentativas.filter { it.quando >= inicio }.map { ((it.quando - inicio) / BLOCO).coerceAtMost(95L) }))
+      .put("tentativas", JSONArray(e.tentativas.filter { it.quando >= inicio }.map { blocoDe(it, inicio) }))
       .put("espera", e.espera?.let {
         JSONObject().put("id", it.id).put("nome", it.nome).put("para", Json.mudanca(it.para)).put("daTela", it.daTela)
           .put("passouMs", agora - it.inicio).put("podeQuinze", Regras.podeQuinze(it))
@@ -169,6 +170,34 @@ class Nucleo private constructor(private val contexto: Context) {
       .put("fator", relogio.fator).put("depuracao", depuracao)
       .put("permissoes", Permissoes.todas(contexto, uso))
   }
+
+  /** A versão curta do painel, para os widgets. */
+  fun resumo(): Resumo {
+    val e = estado()
+    val agora = agora()
+    val hoje = uso.hoje(1_000)
+    val (dia, minuto) = Uso.diaEMinuto()
+    val inicio = Uso.inicioDoDia(0)
+    val blocos = FloatArray(BLOCOS)
+    val usados = apps.lista().mapNotNull { a ->
+      hoje.blocos[a.id]?.forEachIndexed { i, ms -> blocos[i] += ms / MINUTO.toFloat() }
+      val ms = hoje.porApp[a.id] ?: 0
+      if (ms < MINUTO / 2) null
+      else AppUsado(a.id, a.nome, ms / MINUTO.toFloat(), !a.fixo && Regras.motivo(e, a.id, ms, dia, minuto, agora) != null)
+    }
+    return Resumo(
+      permitido = uso.permitido(),
+      minutos = Math.round(blocos.sum()),
+      meta = e.meta,
+      blocos = blocos,
+      blocoAgora = minuto / 15,
+      tentativas = e.tentativas.filter { it.quando >= inicio }.map { blocoDe(it, inicio) }.toSet(),
+      apps = usados.sortedByDescending { it.minutos },
+      tema = e.tema,
+    )
+  }
+
+  private fun blocoDe(t: Tentativa, inicio: Long) = ((t.quando - inicio) / BLOCO).toInt().coerceAtMost(BLOCOS - 1)
 
   companion object {
     @Volatile private var unico: Nucleo? = null

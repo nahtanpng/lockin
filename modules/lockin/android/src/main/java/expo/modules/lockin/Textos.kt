@@ -13,6 +13,20 @@ object Textos {
     return if (m == 0) "${minuto / 60}h" else "${minuto / 60}h%02d".format(m)
   }
 
+  const val SEM_ACESSO = "Toque para permitir o acesso ao uso."
+  const val SEM_USO = "Nenhum app usado hoje ainda."
+
+  fun meta(total: Int, meta: Int) = if (total <= meta) "meta de ${dur(meta)}" else "${dur(total - meta)} além da meta"
+  fun metaCurta(total: Int, meta: Int) = if (total <= meta) "meta ${dur(meta)}" else "+${dur(total - meta)}"
+
+  /** O que o leitor de tela fala no lugar da imagem do widget. */
+  fun widget(r: Resumo, comApps: Boolean): String {
+    if (!r.permitido) return SEM_ACESSO
+    val total = "${dur(r.minutos)} de tela hoje, ${meta(r.minutos, r.meta)}."
+    if (!comApps || r.apps.isEmpty()) return total
+    return total + r.apps.take(6).joinToString(", ", " ", ".") { "${it.nome} ${dur(Math.round(it.minutos))}" }
+  }
+
   fun faixa(h: Horario) = "${hora(h.de)} às ${hora(h.ate)}"
 
   fun bloqueio(nome: String, motivo: Motivo, lim: Int, tentativas: Int, focoMin: Int): String {
