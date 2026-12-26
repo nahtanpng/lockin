@@ -1,0 +1,3 @@
+<resources>
+  <string name="lockin_servico">Percebe quando um app bloqueado é aberto e mostra a tela de bloqueio. Lê só o nome do app aberto, nunca o que está na tela.</string>
+</resources>

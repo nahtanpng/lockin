@@ -1,0 +1,167 @@
+package expo.modules.lockin
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.CopyOnWriteArraySet
+
+/** Dono do estado. O serviço, os alarmes e o JavaScript passam todos por aqui. */
+class Nucleo private constructor(private val contexto: Context) {
+  fun interface Ouvinte { fun mudou(eventos: List<Evento>) }
+
+  private val loja = Loja(contexto)
+  private val relogio = Relogio(
+    SystemClock::elapsedRealtime,
+    Settings.Global.getInt(contexto.contentResolver, Settings.Global.BOOT_COUNT, 0),
+    loja.lerPonto(),
+  )
+  private var estado = loja.lerEstado()
+  private val principal = Handler(Looper.getMainLooper())
+  private val ouvintes = CopyOnWriteArraySet<Ouvinte>()
+
+  val apps = Apps(contexto)
+  val uso = Uso(contexto, loja)
+  val depuracao = contexto.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+  fun ouvir(o: Ouvinte) { ouvintes += o }
+  fun parar(o: Ouvinte) { ouvintes -= o }
+
+  /** Encerra o que venceu e devolve o estado em dia. */
+  @Synchronized
+  fun estado(): Estado {
+    val (novo, eventos) = Regras.avancar(estado, relogio.agora())
+    if (novo != estado) gravar(novo, eventos)
+    return estado
+  }
+
+  /** Depois de um alarme ou de o aparelho reiniciar: atualiza e agenda o próximo alarme. */
+  @Synchronized
+  fun retomar() {
+    val e = estado()
+    Alarmes.reagendar(contexto, Regras.proximoInstante(e, relogio.agora())?.let { relogio.faltaReal(it) })
+  }
+
+  private fun gravar(novo: Estado, eventos: List<Evento> = emptyList()) {
+    estado = novo
+    loja.salvar(novo, relogio.marcar())
+    Alarmes.reagendar(contexto, Regras.proximoInstante(novo, relogio.agora())?.let { relogio.faltaReal(it) })
+    eventos.forEach { Avisos.doEvento(contexto, it) }
+    principal.post { ouvintes.forEach { it.mudou(eventos) } }
+  }
+
+  @Synchronized
+  private fun aplicar(acao: (Estado, Long) -> Regras.Saida): Resultado {
+    val antes = estado()
+    val saida = acao(antes, relogio.agora())
+    if (saida.estado != antes) gravar(saida.estado)
+    return saida.resultado
+  }
+
+  fun mudar(app: String, m: Mudanca, daTela: Boolean = false): Resultado {
+    if (!apps.podeBloquear(app)) return Resultado.RECUSADA
+    val nome = apps.nome(app)
+    return aplicar { e, agora -> Regras.mudar(e, app, nome, m, daTela, agora) }
+  }
+
+  fun desligarProtecao() = aplicar(Regras::desligarProtecao)
+  fun ligarProtecao() = aplicar { e, _ -> Regras.Saida(Regras.ligarProtecao(e), Resultado.APLICADA) }
+  fun cancelar() = aplicar { e, _ -> Regras.Saida(Regras.cancelar(e), Resultado.APLICADA) }
+  fun liberar() = aplicar(Regras::liberar)
+  fun liberar15() = aplicar(Regras::liberar15)
+  fun comecarFoco(minutos: Int) = aplicar { e, agora -> Regras.comecarFoco(e, minutos, agora) }
+  fun somarFoco() = aplicar(Regras::somarFoco)
+  fun encerrarFoco() = aplicar(Regras::encerrarFoco)
+
+  fun ajustar(meta: Int?, aviso: Boolean?, tema: String?) = aplicar { e, _ ->
+    Regras.Saida(
+      e.copy(
+        meta = (meta ?: e.meta).coerceIn(30, 720),
+        aviso = aviso ?: e.aviso,
+        tema = tema?.takeIf { it == "claro" || it == "escuro" } ?: e.tema,
+      ),
+      Resultado.APLICADA,
+    )
+  }
+
+  fun afrouxa(app: String, m: Mudanca): Boolean =
+    estado().let { e -> e.protecao && e.regraDe(app).let { Regras.afrouxa(it, m.em(it)) } }
+
+  fun registrarTentativa(app: String) = aplicar { e, _ ->
+    val doDia = e.tentativas.filter { it.quando >= Uso.inicioDoDia(0) }
+    Regras.Saida(e.copy(tentativas = doDia + Tentativa(app, System.currentTimeMillis())), Resultado.APLICADA)
+  }
+
+  fun tentativasDeHoje(app: String) = estado().tentativas.count { it.app == app && it.quando >= Uso.inicioDoDia(0) }
+
+  /** Por que o app deve ser barrado agora. O timer vale mesmo com a proteção desligada. */
+  fun motivo(app: String, usoMs: Long): Motivo? {
+    val e = estado()
+    if (e.focoFim != null && apps.podeBloquearNoFoco(app)) return Motivo.Foco
+    if (!apps.podeBloquear(app)) return null
+    val (dia, minuto) = Uso.diaEMinuto()
+    return Regras.motivo(e, app, usoMs, dia, minuto, agora())
+  }
+
+  @Synchronized fun agora() = relogio.agora()
+  @Synchronized fun faltaReal(instante: Long) = relogio.faltaReal(instante)
+  @Synchronized fun marcar() = loja.salvarPonto(relogio.marcar())
+
+  @Synchronized
+  fun acelerar(fator: Int) {
+    if (!depuracao) return
+    relogio.acelerar(fator)
+    gravar(estado)
+  }
+
+  /** Tudo o que as telas mostram, numa leitura só. */
+  fun painel(): JSONObject {
+    val e = estado()
+    val agora = agora()
+    val hoje = uso.hoje(10_000)
+    val semana = uso.semana()
+    val (dia, minuto) = Uso.diaEMinuto()
+    val inicio = Uso.inicioDoDia(0)
+    val lista = apps.lista()
+    val blocos = LongArray(BLOCOS)
+    val linhas = lista.map { a ->
+      hoje.blocos[a.id]?.forEachIndexed { i, ms -> blocos[i] += ms }
+      val r = e.regraDe(a.id)
+      val ms = hoje.porApp[a.id] ?: 0
+      val motivo = if (a.fixo) null else Regras.motivo(e, a.id, ms, dia, minuto, agora)
+      JSONObject().put("id", a.id).put("nome", a.nome).put("fixo", a.fixo)
+        .put("regra", r.regra.name).put("lim", r.lim).put("horarios", Json.horarios(r.horarios))
+        .put("uso", ms / MINUTO.toDouble())
+        .put("semana", JSONArray(semana.map { it[a.id] ?: 0 }))
+        .put("barrado", motivo != null)
+        .put("limiteAtingido", r.regra == Regra.LIMITE && ms >= r.lim * MINUTO)
+        .put("horarioAte", Regras.horarioAtivo(r.horarios, dia, minuto)?.ate ?: JSONObject.NULL)
+        .put("livreMs", e.livresAte[a.id]?.let { it - agora } ?: JSONObject.NULL)
+    }
+    return JSONObject()
+      .put("apps", JSONArray(linhas))
+      .put("blocos", JSONArray(blocos.map { it / MINUTO.toDouble() }))
+      .put("blocoAgora", minuto / 15)
+      .put("tentativas", JSONArray(e.tentativas.filter { it.quando >= inicio }.map { ((it.quando - inicio) / BLOCO).coerceAtMost(95L) }))
+      .put("espera", e.espera?.let {
+        JSONObject().put("id", it.id).put("nome", it.nome).put("para", Json.mudanca(it.para)).put("daTela", it.daTela)
+          .put("passouMs", agora - it.inicio).put("podeQuinze", Regras.podeQuinze(it))
+      } ?: JSONObject.NULL)
+      .put("focoMs", e.focoFim?.let { it - agora } ?: JSONObject.NULL)
+      .put("pausaMs", e.pausaFim?.let { it - agora } ?: JSONObject.NULL)
+      .put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("tema", e.tema)
+      .put("fator", relogio.fator).put("depuracao", depuracao)
+      .put("permissoes", Permissoes.todas(contexto, uso))
+  }
+
+  companion object {
+    @Volatile private var unico: Nucleo? = null
+    fun de(contexto: Context): Nucleo = unico ?: synchronized(this) {
+      unico ?: Nucleo(contexto.applicationContext).also { unico = it }
+    }
+  }
+}
