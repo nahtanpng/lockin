@@ -15,7 +15,8 @@ if [ ! -f "$pasta/lockin.jks" ]; then
       -storepass:file "$pasta/senha" -keypass:file "$pasta/senha")
 fi
 
-[ -d android ] || npx expo prebuild --platform android
+# Leva a versão, o ícone e os plugins do app.json para a pasta android, que é gerada.
+npx expo prebuild --platform android --no-install
 senha=$(<"$pasta/senha")
 # Pelo ambiente, para a senha não aparecer na lista de processos.
 cd android
