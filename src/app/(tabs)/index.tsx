@@ -5,13 +5,13 @@ import { LinhaApp } from '@/components/LinhaApp';
 import { Mostrador, useLadoMostrador } from '@/components/Mostrador';
 import { dur, minutosAcima, textoSequencia } from '@/lib/formato';
 import { pinos } from '@/lib/geometria';
-import { faltaPermissao, usePainel, usePassou } from '@/lib/useLockin';
+import { alvos, faltaPermissao, usePainel, usePassou } from '@/lib/useLockin';
 
 export default function Hoje() {
   const p = usePainel();
   const cores = useCores();
   const lado = useLadoMostrador();
-  const passou = usePassou(p.pausaMs !== null || p.apps.some((a) => a.livreMs !== null));
+  const passou = usePassou(p.pausaMs !== null || alvos(p).some((a) => a.livreMs !== null));
   const total = p.blocos.reduce((a, b) => a + b, 0);
   const usados = p.apps.filter((a) => a.uso >= 0.5).sort((a, b) => b.uso - a.uso);
   const maior = Math.max(1, ...usados.map((a) => a.uso));
@@ -48,7 +48,10 @@ export default function Hoje() {
         <View className="size-2 rounded-full bg-acc" />
         <Texto tam={14} cor="mut">{n} {n === 1 ? 'tentativa' : 'tentativas'} de abrir app bloqueado</Texto>
       </View>
-      <Texto fonte="semi" tam={15} cor={p.sequencia ? 'acc' : 'mut'} className="mb-3 text-center">{textoSequencia(p.sequencia, total > p.meta)}</Texto>
+      <Toque onPress={() => router.push('/semana')} className="mb-3 min-h-14 flex-row items-center justify-between gap-3 rounded-[14px] bg-sunk px-4 py-2">
+        <Texto fonte="semi" tam={15} cor={p.sequencia ? 'acc' : 'mut'} className="flex-1">{textoSequencia(p.sequencia, total > p.meta)}</Texto>
+        <Texto fonte="semi" tam={15}>Ver semana</Texto>
+      </Toque>
       <Subtitulo>Tempo por app</Subtitulo>
       <View>
         {usados.length ? null : <Texto cor="mut">Nenhum app usado hoje ainda.</Texto>}

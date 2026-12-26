@@ -29,7 +29,7 @@ export default function Ajustes() {
     };
   }
   const ativa = p.protecao && !falta;
-  const meta = (m: number) => () => concluir(Lockin.ajustar(m, null, null));
+  const meta = (m: number) => () => concluir(Lockin.ajustar(m, null, null, null));
 
   return (
     <Tela espaco={20}>
@@ -46,24 +46,17 @@ export default function Ajustes() {
           <Passo valor={dur(p.meta)} tam={24} largura={76} lado={44} aria="meta em 30 minutos" menos={meta(p.meta - 30)} mais={meta(p.meta + 30)} />
         </Linha>
         <Linha nome="Avisar 5 min antes do limite">
-          <Toque
-            accessibilityRole="switch"
-            accessibilityState={{ checked: p.aviso }}
-            accessibilityLabel="Avisar 5 minutos antes do limite"
-            onPress={() => concluir(Lockin.ajustar(null, !p.aviso, null))}
-            className="h-11 justify-center"
-          >
-            <View className={`h-[34px] w-[60px] rounded-full p-1 ${p.aviso ? 'items-end bg-acc' : 'items-start bg-mut'}`}>
-              <View className="size-[26px] rounded-full bg-bg" />
-            </View>
-          </Toque>
+          <Chave nome="Avisar 5 minutos antes do limite" ligada={p.aviso} onMudar={(v) => concluir(Lockin.ajustar(null, v, null, null))} />
+        </Linha>
+        <Linha nome="Resumo aos domingos, às 20h">
+          <Chave nome="Resumo da semana aos domingos" ligada={p.resumo} onMudar={(v) => concluir(Lockin.ajustar(null, null, null, v))} />
         </Linha>
         <Linha nome="Tema">
           <Segmentado
             rotulo="Tema"
             opcoes={[{ valor: 'claro', nome: 'Claro' }, { valor: 'escuro', nome: 'Escuro' }]}
             valor={p.tema}
-            onMudar={(t) => concluir(Lockin.ajustar(null, null, t))}
+            onMudar={(t) => concluir(Lockin.ajustar(null, null, t, null))}
           />
         </Linha>
         <Toque onPress={() => router.push('/permissoes')} className="min-h-[72px] flex-row items-center justify-between">
@@ -87,4 +80,18 @@ const Linha = ({ nome, children }: { nome: string; children: ReactNode }) => (
     <Texto fonte="semi" className="flex-1">{nome}</Texto>
     {children}
   </View>
+);
+
+const Chave = ({ nome, ligada, onMudar }: { nome: string; ligada: boolean; onMudar: (v: boolean) => void }) => (
+  <Toque
+    accessibilityRole="switch"
+    accessibilityState={{ checked: ligada }}
+    accessibilityLabel={nome}
+    onPress={() => onMudar(!ligada)}
+    className="h-11 justify-center"
+  >
+    <View className={`h-[34px] w-[60px] rounded-full p-1 ${ligada ? 'items-end bg-acc' : 'items-start bg-mut'}`}>
+      <View className="size-[26px] rounded-full bg-bg" />
+    </View>
+  </Toque>
 );

@@ -35,6 +35,7 @@ export default function Raiz() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="espera" />
             <Stack.Screen name="permissoes" />
+            <Stack.Screen name="semana" />
           </Stack.Protected>
           <Stack.Protected guard={!painel.configurado}>
             <Stack.Screen name="inicio" />
