@@ -1,4 +1,4 @@
-import type { AppMedido, Espera, Horario } from '../../modules/lockin/src/LockinModule';
+import type { AppMedido, Espera, GrupoMedido, Horario } from '../../modules/lockin/src/LockinModule';
 
 /** 95 → "1h35", 60 → "1h", 7 → "7 min". */
 export function dur(minutos: number): string {
@@ -45,6 +45,7 @@ export function sigla(nome: string): string {
 }
 
 export function situacao(a: AppMedido, livreMs: number | null): string {
+  if (a.barradoPeloGrupo) return `Bloqueado pelo grupo ${a.grupo}`;
   if (livreMs !== null && livreMs > 0) return `Livre por mais ${minutosAcima(livreMs)} min`;
   if (a.regra === 'BLOQUEADO') return 'Bloqueado';
   if (a.limiteAtingido) return `Limite de ${dur(a.lim)} atingido`;
@@ -52,17 +53,21 @@ export function situacao(a: AppMedido, livreMs: number | null): string {
   const n = a.horarios.length;
   if (a.regra === 'LIMITE') return `Limite de ${dur(a.lim)}${n ? ` e ${n} ${n > 1 ? 'horários' : 'horário'}` : ''}`;
   if (n) return n > 1 ? `Bloqueado em ${n} horários` : `Bloqueado ${faixa(a.horarios[0]!)}`;
+  if (a.grupo) return `No grupo ${a.grupo}`;
   return a.fixo ? 'Sempre aberto' : 'Sem limite';
 }
 
 /** Frases da tela de espera, conforme o que foi pedido. */
 export function textosEspera(e: Espera, app: AppMedido | undefined) {
+  const membros = app && 'membros' in app ? (app as GrupoMedido).membros.length : 0;
   const ehApp = e.id !== 'tudo' && e.id !== 'foco';
   const sobe = ehApp && e.para.regra === 'LIMITE';
-  const horario = ehApp && !e.para.regra;
+  const saem = e.para.tirar?.length ?? 0;
+  const horario = ehApp && !e.para.regra && !saem;
   let acao = `Liberar ${e.nome}`;
   if (e.id === 'tudo') acao = 'Desligar a proteção';
   else if (e.id === 'foco') acao = 'Encerrar o timer';
+  else if (saem) acao = saem === membros ? `Apagar o grupo ${e.nome}` : `Tirar ${saem} ${saem === 1 ? 'app' : 'apps'} do grupo ${e.nome}`;
   else if (sobe) acao = `Mudar ${e.nome} para ${dur(e.para.lim ?? 0)} por dia`;
   else if (horario && !e.daTela) acao = `Mudar horários de ${e.nome}`;
   else if (app?.horarios.length && !horario && !e.para.horarios) acao = `Tirar o limite de ${e.nome}`;
@@ -70,12 +75,13 @@ export function textosEspera(e: Espera, app: AppMedido | undefined) {
   let manter = 'continuar bloqueado';
   if (e.id === 'tudo') manter = 'manter a proteção';
   else if (e.id === 'foco') manter = 'seguir no timer';
+  else if (saem) manter = 'manter o grupo';
   else if (horario) manter = 'manter o horário';
   else if (app && app.regra !== 'BLOQUEADO') manter = 'manter as regras';
 
   let liberar = acao;
   if (horario) liberar = e.daTela ? 'Remover este horário' : acao;
-  else if (ehApp && !sobe) liberar = 'Liberar sem prazo';
+  else if (ehApp && !sobe && !saem) liberar = 'Liberar sem prazo';
 
   return {
     acao,
@@ -93,4 +99,12 @@ export const simples = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').
 export function textoSequencia(dias: number, passouDaMeta: boolean): string {
   if (dias) return `${dias} ${dias === 1 ? 'dia' : 'dias seguidos'} na meta`;
   return passouDaMeta ? 'Meta de hoje passada. Amanhã recomeça.' : 'Fique na meta hoje e comece uma sequência';
+}
+
+/** "2h10 a menos que na semana passada, até ontem." */
+export function textoDiferenca(diferenca: number | null, encerrados: number): string {
+  if (diferenca === null) return 'Ainda sem comparação com a semana anterior.';
+  const ate = encerrados < 7 ? ', contando até ontem' : '';
+  if (!diferenca) return `Igual à semana anterior${ate}.`;
+  return `${dur(Math.abs(diferenca))} a ${diferenca < 0 ? 'menos' : 'mais'} que na semana anterior${ate}.`;
 }

@@ -2,10 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import { Uniwind } from 'uniwind';
-import Lockin, { type Mudanca, type Painel, type Resultado } from '../../modules/lockin/src/LockinModule';
+import Lockin, { type AppMedido, type Mudanca, type Painel, type Resultado, type Semana } from '../../modules/lockin/src/LockinModule';
 
-export type { AppMedido, Espera, Horario, Mudanca, NomeRegra, Painel, Permissao } from '../../modules/lockin/src/LockinModule';
+export type { AppMedido, Espera, GrupoMedido, Horario, Mudanca, NomeRegra, Painel, Permissao, Semana } from '../../modules/lockin/src/LockinModule';
 export { Lockin };
+
+/** Tudo o que pode ter regra: apps e grupos. */
+export const alvos = (p: Painel): AppMedido[] => [...p.grupos, ...p.apps];
 
 /** O que o nativo respondeu e quando, para as contagens andarem na tela entre uma leitura e outra. */
 type Foto = { painel: Painel; em: number };
@@ -52,7 +55,7 @@ export const useIcone = (app: string): string | undefined => useSyncExternalStor
 function agendarLeitura(p: Painel) {
   clearTimeout(proximaLeitura);
   if (AppState.currentState !== 'active') return;
-  const contagens = [p.focoMs, p.pausaMs, p.espera && 1_800_000 - p.espera.passouMs, ...p.apps.map((a) => a.livreMs)]
+  const contagens = [p.focoMs, p.pausaMs, p.espera && 1_800_000 - p.espera.passouMs, ...alvos(p).map((a) => a.livreMs)]
     .filter((ms): ms is number => ms !== null && ms > 0);
   proximaLeitura = setTimeout(atualizar, Math.min(30_000, ...contagens.map((ms) => ms / p.fator + 100)));
 }
@@ -122,5 +125,17 @@ export const mudar = (app: string, m: Mudanca, confirmacao?: string) =>
   concluir(Lockin.mudar(app, JSON.stringify(m)), confirmacao);
 
 export const afrouxa = (app: string, m: Mudanca) => Lockin.afrouxa(app, JSON.stringify(m));
+
+/** Resumo da semana, relido a cada mudança do painel. Nulo enquanto carrega. */
+export function useSemana(atras: number): Semana | null {
+  const painel = usePainel();
+  const [lida, setLida] = useState<{ atras: number; semana: Semana } | null>(null);
+  useEffect(() => {
+    let vale = true;
+    Lockin.semana(atras).then((s) => { if (vale) setLida({ atras, semana: JSON.parse(s) }); });
+    return () => { vale = false; };
+  }, [atras, painel]);
+  return lida?.atras === atras ? lida.semana : null;
+}
 
 export const faltaPermissao = (p: Painel) => !p.permissoes.acessibilidade || !p.permissoes.uso;

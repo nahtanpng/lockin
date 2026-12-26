@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AppMedido, Espera } from '../../modules/lockin/src/LockinModule';
-import { diasTxt, dur, faixa, rel, sigla, situacao, textosEspera } from './formato';
+import { diasTxt, dur, faixa, rel, sigla, situacao, textoDiferenca, textosEspera } from './formato';
 import { arrastarFaixa, barrasEspera, minutoDoToque, pegarAlca, pinos, reguaDoDia } from './geometria';
 
 const app = (x: Partial<AppMedido> = {}): AppMedido => ({
   id: 'x', nome: 'X', fixo: false, regra: 'LIVRE', lim: 30, horarios: [], uso: 0, semana: [],
-  barrado: false, limiteAtingido: false, horarioAte: null, livreMs: null, ...x,
+  barrado: false, limiteAtingido: false, horarioAte: null, livreMs: null, grupo: null, barradoPeloGrupo: false, ...x,
 });
 const espera = (x: Partial<Espera> = {}): Espera => ({
   id: 'x', nome: 'X', para: { regra: 'LIVRE' }, daTela: false, passouMs: 0, podeQuinze: true, ...x,
@@ -35,6 +35,20 @@ describe('formato', () => {
     expect(situacao(app({ regra: 'LIMITE', limiteAtingido: true, horarioAte: 720 }), null)).toBe('Limite de 30 min atingido');
     expect(situacao(app({ horarios: [h], horarioAte: 720 }), null)).toBe('Bloqueado até 12h');
     expect(situacao(app({ horarios: [h] }), null)).toBe('Bloqueado 9h às 12h');
+  });
+  it('grupos', () => {
+    expect(situacao(app({ grupo: 'Redes' }), null)).toBe('No grupo Redes');
+    expect(situacao(app({ grupo: 'Redes', barradoPeloGrupo: true }), 61_000)).toBe('Bloqueado pelo grupo Redes');
+    const g = Object.assign(app({ regra: 'LIMITE' }), { membros: ['a', 'b'] });
+    expect(textosEspera(espera({ para: { tirar: ['a'] } }), g)).toMatchObject(
+      { acao: 'Tirar 1 app do grupo X', manter: 'Manter o grupo', liberar: 'Tirar 1 app do grupo X' });
+    expect(textosEspera(espera({ para: { tirar: ['a', 'b'] } }), g).acao).toBe('Apagar o grupo X');
+  });
+  it('comparação da semana', () => {
+    expect(textoDiferenca(null, 0)).toBe('Ainda sem comparação com a semana anterior.');
+    expect(textoDiferenca(-130, 3)).toBe('2h10 a menos que na semana anterior, contando até ontem.');
+    expect(textoDiferenca(5, 7)).toBe('5 min a mais que na semana anterior.');
+    expect(textoDiferenca(0, 7)).toBe('Igual à semana anterior.');
   });
   it('textos da espera', () => {
     expect(textosEspera(espera(), app({ regra: 'BLOQUEADO' }))).toMatchObject(

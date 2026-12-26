@@ -5,7 +5,8 @@ export type NomeRegra = 'LIVRE' | 'LIMITE' | 'BLOQUEADO';
 /** Minutos desde a meia-noite; dias de 0 (dom) a 6 (sáb). */
 export type Horario = { de: number; ate: number; dias: number[] };
 
-export type Mudanca = { regra?: NomeRegra; lim?: number; horarios?: Horario[] };
+/** `por` e `tirar` só valem para grupos: os apps que entram e os que saem. */
+export type Mudanca = { regra?: NomeRegra; lim?: number; horarios?: Horario[]; por?: string[]; tirar?: string[] };
 
 export type AppMedido = {
   id: string;
@@ -23,6 +24,28 @@ export type AppMedido = {
   limiteAtingido: boolean;
   horarioAte: number | null;
   livreMs: number | null;
+  /** Nome do grupo em que o app está. */
+  grupo: string | null;
+  /** Quem barra é a regra do grupo, não a do app. */
+  barradoPeloGrupo: boolean;
+};
+
+/** Um grupo tem regra, uso e semana como um app; os números somam os membros. */
+export type GrupoMedido = AppMedido & { membros: string[] };
+
+export type Semana = {
+  total: number;
+  /** Dias dentro da meta, entre os que têm registro. */
+  naMeta: number;
+  comRegistro: number;
+  tentativas: number;
+  /** Quantos dias da semana já terminaram. */
+  encerrados: number;
+  /** Minutos a mais ou a menos que na semana anterior, nos dias encerrados. */
+  diferenca: number | null;
+  /** De segunda a domingo; nulo onde não há registro ou o dia não chegou. */
+  dias: ({ total: number; meta: number } | null)[];
+  apps: { id: string; min: number }[];
 };
 
 export type Espera = {
@@ -38,6 +61,7 @@ export type Permissao = 'acessibilidade' | 'uso' | 'notificacoes' | 'bateria';
 
 export type Painel = {
   apps: AppMedido[];
+  grupos: GrupoMedido[];
   blocos: number[];
   blocoAgora: number;
   tentativas: number[];
@@ -49,6 +73,8 @@ export type Painel = {
   protecao: boolean;
   meta: number;
   aviso: boolean;
+  /** Notificação com o resumo da semana, aos domingos. */
+  resumo: boolean;
   tema: 'claro' | 'escuro';
   configurado: boolean;
   fator: number;
@@ -61,10 +87,15 @@ export type Resultado = 'APLICADA' | 'ESPERA' | 'OCUPADA' | 'RECUSADA';
 declare class LockinModule extends NativeModule<{ mudou: (e: { avisos: string[] }) => void }> {
   /** JSON de {@link Painel}. */
   painel(): Promise<string>;
+  /** JSON de {@link Semana}; 0 é a semana atual, 1 a passada. */
+  semana(atras: number): Promise<string>;
   /** Endereço do ícone de cada app, por pacote. */
   icones(): Promise<Record<string, string>>;
   mudar(app: string, mudanca: string): Resultado;
   afrouxa(app: string, mudanca: string): boolean;
+  /** Devolve o id do grupo, ou nulo se foi recusado. */
+  criarGrupo(nome: string, membros: string[], mudanca: string): string | null;
+  renomearGrupo(id: string, nome: string): Resultado;
   desligarProtecao(): Resultado;
   ligarProtecao(): Resultado;
   cancelar(): Resultado;
@@ -73,7 +104,7 @@ declare class LockinModule extends NativeModule<{ mudou: (e: { avisos: string[] 
   comecarFoco(minutos: number): Resultado;
   somarFoco(): Resultado;
   encerrarFoco(): Resultado;
-  ajustar(meta: number | null, aviso: boolean | null, tema: string | null): Resultado;
+  ajustar(meta: number | null, aviso: boolean | null, tema: string | null, resumo: boolean | null): Resultado;
   /** Termina a primeira abertura: grava a meta e bloqueia os apps escolhidos. */
   configurar(meta: number, bloquear: string[]): Resultado;
   abrirPermissao(qual: string): void;
