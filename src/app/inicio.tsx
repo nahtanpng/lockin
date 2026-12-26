@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
-import { BackHandler, FlatList, TextInput, View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
-import { Botao, Passo, Tela, Texto, Titulo, Toque, useCores } from '@/components/base';
-import { IconeApp } from '@/components/IconeApp';
+import { Botao, Passo, Tela, Texto, Titulo, useCores } from '@/components/base';
+import { ListaEscolha } from '@/components/ListaEscolha';
 import { ListaPermissoes } from '@/components/ListaPermissoes';
 import { Mostrador } from '@/components/Mostrador';
-import { dur, simples } from '@/lib/formato';
+import { dur } from '@/lib/formato';
 import { pinos } from '@/lib/geometria';
-import { concluir, faltaPermissao, Lockin, usePainel, type AppMedido } from '@/lib/useLockin';
+import { concluir, faltaPermissao, Lockin, usePainel } from '@/lib/useLockin';
 
 const PASSOS = 3;
-const semana = (a: AppMedido) => a.uso + a.semana.reduce((x, y) => x + y, 0);
 
 /** Primeira abertura: permissões, meta diária e apps para bloquear. Ao terminar, a raiz troca para as abas. */
 export default function Inicio() {
@@ -97,59 +95,12 @@ function Meta({ meta, onMudar }: { meta: number; onMudar: (m: number) => void })
 }
 
 function Escolher({ escolhidos, alternar }: { escolhidos: string[]; alternar: (id: string) => void }) {
-  const p = usePainel();
-  const cores = useCores();
-  const { top } = useSafeAreaInsets();
-  const [busca, setBusca] = useState('');
-  const termo = simples(busca.trim());
-  // Os mais usados primeiro: são os que a pessoa provavelmente quer bloquear.
-  const lista = p.apps.filter((a) => !a.fixo && simples(a.nome).includes(termo)).sort((a, b) => semana(b) - semana(a));
   return (
-    <FlatList
-      className="flex-1 bg-bg"
-      contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: 24, paddingBottom: 24 }}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      data={lista}
-      keyExtractor={(a) => a.id}
-      ListHeaderComponent={
-        <View className="mb-2 gap-4">
-          <Titulo nota="Escolha o que mais prende você. Bloquear vale na hora; liberar depois leva 30 minutos.">Apps para bloquear</Titulo>
-          <TextInput
-            value={busca}
-            onChangeText={setBusca}
-            placeholder="Buscar app"
-            accessibilityLabel="Buscar app"
-            placeholderTextColor={cores.mut}
-            selectionColor={cores.acc}
-            autoCorrect={false}
-            className="h-12 rounded-[14px] bg-sunk px-4 font-regular text-base text-ink"
-          />
-        </View>
-      }
-      ListEmptyComponent={<Texto cor="mut">Nenhum app com esse nome.</Texto>}
-      renderItem={({ item }) => {
-        const ligado = escolhidos.includes(item.id);
-        const uso = semana(item) / 7;
-        return (
-          <Toque
-            onPress={() => alternar(item.id)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: ligado }}
-            accessibilityLabel={item.nome}
-            className="min-h-16 flex-row items-center gap-3 border-b-2 border-sunk"
-          >
-            <IconeApp app={item} />
-            <View className="flex-1">
-              <Texto fonte="semi" numberOfLines={1}>{item.nome}</Texto>
-              {uso >= 1 ? <Texto tam={14} cor="mut">{dur(uso)} por dia</Texto> : null}
-            </View>
-            <View className={`size-7 items-center justify-center rounded-lg border-2 ${ligado ? 'border-acc bg-acc' : 'border-line'}`}>
-              {ligado ? <Svg width={16} height={16} viewBox="0 0 24 24" fill="none"><Path d="M4 12l6 6L20 6" stroke={cores.bg} strokeWidth={4} /></Svg> : null}
-            </View>
-          </Toque>
-        );
-      }}
+    <ListaEscolha
+      apps={usePainel().apps}
+      escolhidos={escolhidos}
+      alternar={alternar}
+      topo={<Titulo nota="Escolha o que mais prende você. Bloquear vale na hora; liberar depois leva 30 minutos.">Apps para bloquear</Titulo>}
     />
   );
 }

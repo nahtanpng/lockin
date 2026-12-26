@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, type PressableProps, type TextProps } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View, type PressableProps, type TextInputProps, type TextProps } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
 
@@ -99,6 +100,35 @@ export function Titulo({ children, nota }: { children: string; nota?: string }) 
       </View>
       {nota ? <Texto cor="mut">{nota}</Texto> : null}
     </View>
+  );
+}
+
+/** Título de uma tela aberta a partir de outra. `antes` vai entre a seta e o nome. */
+export function Cabecalho({ titulo, voltar, antes }: { titulo: string; voltar: () => void; antes?: ReactNode }) {
+  const cores = useCores();
+  return (
+    <View className="min-h-11 flex-row items-center gap-2">
+      <Toque onPress={voltar} accessibilityLabel="Voltar" className="-ml-3 size-11 items-center justify-center">
+        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Path d="M15 4l-8 8 8 8" stroke={cores.ink} strokeWidth={2.2} /></Svg>
+      </Toque>
+      {antes}
+      <Texto fonte="forte" tam={28} numberOfLines={1} className="ml-1 flex-1" accessibilityRole="header">{titulo}</Texto>
+    </View>
+  );
+}
+
+export function Campo({ rotulo, ...resto }: TextInputProps & { rotulo: string }) {
+  const cores = useCores();
+  return (
+    <TextInput
+      placeholder={rotulo}
+      accessibilityLabel={rotulo}
+      placeholderTextColor={cores.mut}
+      selectionColor={cores.acc}
+      autoCorrect={false}
+      className="h-12 rounded-[14px] bg-sunk px-4 font-regular text-base text-ink"
+      {...resto}
+    />
   );
 }
 
