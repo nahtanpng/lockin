@@ -29,9 +29,20 @@ Built with React Native, Expo, Tailwind CSS (Uniwind) and a native Kotlin module
 
 Usage data stays on the device. There is no account, server or analytics.
 
-## Getting started
+## Install
 
-You need Node.js, [mise](https://mise.jdx.dev) (it installs JDK 17) and the Android SDK in `~/Android/Sdk`. The app requires Android 7.0 or newer.
+Download the APK from the [latest release](https://github.com/nahtanpng/lockin/releases/latest) and open it on your phone. It needs Android 7.0 or newer and a 64-bit ARM (arm64) device, which covers most current phones.
+
+1. Allow your browser or file manager to install unknown apps when Android asks.
+2. Open Lock!n and grant the permissions it lists: accessibility, usage access, notifications and battery.
+3. If Android 13 or newer blocks the accessibility permission, open the app's system info screen, tap the menu and choose "Allow restricted settings".
+
+> [!WARNING]
+> Do not use "Force stop" on Lock!n. Android turns its accessibility service off, and nothing is blocked until you turn it back on.
+
+## Build from source
+
+You need Node.js, [mise](https://mise.jdx.dev) (it installs JDK 17) and the Android SDK in `~/Android/Sdk`.
 
 ```bash
 npm install
@@ -40,11 +51,6 @@ npm run android   # builds, installs on the connected phone and starts Metro
 ```
 
 It does not run in Expo Go, because of the native module.
-
-On the phone, grant the permissions listed in the app: accessibility, usage access, notifications and battery. On Android 13 or newer, you may first have to choose "Allow restricted settings" in the system's app info screen.
-
-> [!WARNING]
-> Do not use "Force stop" on Lock!n. Android turns its accessibility service off, and nothing is blocked until you turn it back on.
 
 ## Building the APK
 
