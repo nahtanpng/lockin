@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Subtitulo, Tela, Texto, Toque, useCores } from '@/components/base';
 import { LinhaApp } from '@/components/LinhaApp';
 import { Mostrador, useLadoMostrador } from '@/components/Mostrador';
-import { dur, minutosAcima } from '@/lib/formato';
+import { dur, minutosAcima, textoSequencia } from '@/lib/formato';
 import { pinos } from '@/lib/geometria';
 import { faltaPermissao, usePainel, usePassou } from '@/lib/useLockin';
 
@@ -48,6 +48,7 @@ export default function Hoje() {
         <View className="size-2 rounded-full bg-acc" />
         <Texto tam={14} cor="mut">{n} {n === 1 ? 'tentativa' : 'tentativas'} de abrir app bloqueado</Texto>
       </View>
+      <Texto fonte="semi" tam={15} cor={p.sequencia ? 'acc' : 'mut'} className="mb-3 text-center">{textoSequencia(p.sequencia, total > p.meta)}</Texto>
       <Subtitulo>Tempo por app</Subtitulo>
       <View>
         {usados.length ? null : <Texto cor="mut">Nenhum app usado hoje ainda.</Texto>}

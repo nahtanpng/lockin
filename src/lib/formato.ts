@@ -88,3 +88,9 @@ export function textosEspera(e: Espera, app: AppMedido | undefined) {
 
 /** Para buscar sem ligar para acento e maiúscula. */
 export const simples = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Linha da sequência em Hoje. */
+export function textoSequencia(dias: number, passouDaMeta: boolean): string {
+  if (dias) return `${dias} ${dias === 1 ? 'dia' : 'dias seguidos'} na meta`;
+  return passouDaMeta ? 'Meta de hoje passada. Amanhã recomeça.' : 'Fique na meta hoje e comece uma sequência';
+}
