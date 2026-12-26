@@ -1,12 +1,12 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dur, relogio } from '@/lib/formato';
-import { reguaDoDia } from '@/lib/geometria';
 import { afrouxa, mudar, type AppMedido, type Horario } from '@/lib/useLockin';
-import { Barras } from './Barras';
-import { Botao, Texto, Toque, useCores } from './base';
+import { Botao, Texto, Toque } from './base';
+import { Regua } from './Regua';
 
 const DIAS = [
   [1, 'S', 'Segunda'], [2, 'T', 'Terça'], [3, 'Q', 'Quarta'], [4, 'Q', 'Quinta'],
@@ -18,7 +18,6 @@ const NOVO: Horario = { de: 14 * 60, ate: 17 * 60, dias: [1, 2, 3, 4, 5] };
 /** Cria (`indice` -1) ou edita um horário bloqueado. */
 export function FolhaHorario({ app, indice, fechar }: { app: AppMedido; indice: number; fechar: () => void }) {
   const { bottom } = useSafeAreaInsets();
-  const cores = useCores();
   const novo = indice < 0;
   const [h, setH] = useState<Horario>(app.horarios[indice] ?? NOVO);
 
@@ -27,7 +26,6 @@ export function FolhaHorario({ app, indice, fechar }: { app: AppMedido; indice: 
   const invalido = vazio || igual;
   const lista = novo ? [...app.horarios, h] : app.horarios.map((x, i) => (i === indice ? h : x));
   const solta = !invalido && afrouxa(app.id, { horarios: lista });
-  const regua = reguaDoDia(h.de, h.ate);
 
   let nota = app.regra === 'LIMITE' ? `Fora dele, vale o limite de ${dur(app.lim)} por dia.` : 'Fora dele, o app fica sem limite.';
   if (app.regra === 'BLOQUEADO') nota = 'Por enquanto o app segue bloqueado o dia todo.';
@@ -55,6 +53,8 @@ export function FolhaHorario({ app, indice, fechar }: { app: AppMedido; indice: 
 
   return (
     <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={fechar}>
+      {/* O Modal abre outra janela, e os gestos precisam de uma raiz dentro dela. */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <View className="flex-1 justify-end bg-black/60">
         <Pressable className="absolute inset-0" onPress={fechar} accessibilityLabel="Fechar" />
         <ScrollView
@@ -64,12 +64,7 @@ export function FolhaHorario({ app, indice, fechar }: { app: AppMedido; indice: 
           <Texto fonte="forte" tam={24} accessibilityRole="header">
             {novo ? `Novo horário para ${app.nome}` : `Editar horário de ${app.nome}`}
           </Texto>
-          <View className="gap-1.5">
-            <Barras altura={48} tracos={[{ d: regua.fora, cor: cores.line, espessura: 4 }, { d: regua.dentro, cor: cores.acc, espessura: 5 }]} />
-            <View className="flex-row justify-between" importantForAccessibility="no-hide-descendants">
-              {['0h', '6h', '12h', '18h', '24h'].map((t) => <Texto key={t} tam={13} cor="mut">{t}</Texto>)}
-            </View>
-          </View>
+          <Regua de={h.de} ate={h.ate} onMudar={(f) => setH((x) => ({ ...x, ...f }))} />
           <View className="flex-row gap-3">
             {([['de', 'Das'], ['ate', 'Até']] as const).map(([campo, nome]) => (
               <View key={campo} className="flex-1 gap-1.5">
@@ -115,6 +110,7 @@ export function FolhaHorario({ app, indice, fechar }: { app: AppMedido; indice: 
           </View>
         </ScrollView>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

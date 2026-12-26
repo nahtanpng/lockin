@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppMedido, Espera } from '../../modules/lockin/src/LockinModule';
 import { diasTxt, dur, faixa, rel, sigla, situacao, textosEspera } from './formato';
-import { barrasEspera, minutoDoToque, pinos, reguaDoDia } from './geometria';
+import { arrastarFaixa, barrasEspera, minutoDoToque, pegarAlca, pinos, reguaDoDia } from './geometria';
 
 const app = (x: Partial<AppMedido> = {}): AppMedido => ({
   id: 'x', nome: 'X', fixo: false, regra: 'LIVRE', lim: 30, horarios: [], uso: 0, semana: [],
@@ -63,6 +63,22 @@ describe('geometria', () => {
     expect(conta(reguaDoDia(540, 720).dentro)).toBe(6);
     expect(conta(reguaDoDia(1320, 420).dentro)).toBe(18);
     expect(reguaDoDia(60, 60).dentro).toBe('M0 0');
+  });
+  it('régua: pega a ponta perto do dedo ou a faixa inteira', () => {
+    const tarde = { de: 840, ate: 1020 };
+    expect([850, 1010, 930, 600, 1200].map((m) => pegarAlca(tarde, m))).toEqual(['de', 'ate', 'tudo', 'de', 'ate']);
+    const noite = { de: 1320, ate: 420 };
+    expect([1330, 410, 60, 500].map((m) => pegarAlca(noite, m))).toEqual(['de', 'ate', 'tudo', 'ate']);
+    expect(pegarAlca({ de: 600, ate: 660 }, 630)).toBe('tudo');
+  });
+  it('régua: arrastar anda de 15 em 15, dá a volta na meia-noite e não cruza as pontas', () => {
+    const f = { de: 840, ate: 1020 };
+    expect(arrastarFaixa(f, 'de', -52)).toEqual({ de: 795, ate: 1020 });
+    expect(arrastarFaixa(f, 'ate', 480)).toEqual({ de: 840, ate: 60 });
+    expect(arrastarFaixa(f, 'tudo', 600)).toEqual({ de: 0, ate: 180 });
+    expect(arrastarFaixa(f, 'de', 400)).toEqual({ de: 1005, ate: 1020 });
+    expect(arrastarFaixa(f, 'ate', -400)).toEqual({ de: 840, ate: 855 });
+    expect(arrastarFaixa({ de: 1320, ate: 420 }, 'tudo', -60)).toEqual({ de: 1260, ate: 360 });
   });
   it('toque no mostrador', () => {
     expect([[0, -1], [1, 0], [0, 1], [-1, 0]].map(([x, y]) => minutoDoToque(x!, y!))).toEqual([60, 15, 30, 45]);
