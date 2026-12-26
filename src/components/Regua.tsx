@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { relogio } from '@/lib/formato';
@@ -12,8 +12,9 @@ type Faixa = { de: number; ate: number };
 export function Regua({ de, ate, onMudar }: Faixa & { onMudar: (f: Faixa) => void }) {
   const cores = useCores();
   const [largura, setLargura] = useState(0);
-  const [alca, setAlca] = useState<Alca | null>(null);
-  const inicio = useRef<{ faixa: Faixa; alca: Alca } | null>(null);
+  // A faixa como estava quando o dedo encostou: o arraste soma a partir dela.
+  const [inicio, setInicio] = useState<{ faixa: Faixa; alca: Alca } | null>(null);
+  const alca = inicio?.alca;
   const d = reguaDoDia(de, ate);
 
   const gesto = Gesture.Pan()
@@ -22,17 +23,13 @@ export function Regua({ de, ate, onMudar }: Faixa & { onMudar: (f: Faixa) => voi
     .failOffsetY([-14, 14])
     .hitSlop({ vertical: 12, horizontal: 12 })
     .onBegin((e) => {
-      const qual = pegarAlca({ de, ate }, (Math.max(0, Math.min(largura, e.x)) / largura) * 1440);
-      inicio.current = { faixa: { de, ate }, alca: qual };
-      setAlca(qual);
+      const minuto = (Math.max(0, Math.min(largura, e.x)) / largura) * 1440;
+      setInicio({ faixa: { de, ate }, alca: pegarAlca({ de, ate }, minuto) });
     })
     .onUpdate((e) => {
-      if (inicio.current) onMudar(arrastarFaixa(inicio.current.faixa, inicio.current.alca, (e.translationX / largura) * 1440));
+      if (inicio) onMudar(arrastarFaixa(inicio.faixa, inicio.alca, (e.translationX / largura) * 1440));
     })
-    .onFinalize(() => {
-      inicio.current = null;
-      setAlca(null);
-    });
+    .onFinalize(() => setInicio(null));
 
   const ponta = (qual: 'de' | 'ate', minuto: number) => {
     const pega = alca === qual || alca === 'tudo';
@@ -52,7 +49,7 @@ export function Regua({ de, ate, onMudar }: Faixa & { onMudar: (f: Faixa) => voi
   };
 
   return (
-    <View className="gap-1.5">
+    <View className="gap-1.5 pt-3">
       <GestureDetector gesture={gesto}>
         <View
           collapsable={false}
@@ -69,8 +66,13 @@ export function Regua({ de, ate, onMudar }: Faixa & { onMudar: (f: Faixa) => voi
           {largura ? <View pointerEvents="none" className="absolute inset-x-0 bottom-0 top-2">{ponta('de', de)}{ponta('ate', ate)}</View> : null}
         </View>
       </GestureDetector>
-      <View className="flex-row justify-between" importantForAccessibility="no-hide-descendants">
-        {['0h', '6h', '12h', '18h', '24h'].map((t) => <Texto key={t} tam={13} cor="mut">{t}</Texto>)}
+      <View className="h-5" importantForAccessibility="no-hide-descendants">
+        {/* Cada rótulo fica centrado na sua hora; os das bordas encostam nelas. */}
+        {[0, 6, 12, 18, 24].map((h) => (
+          <View key={h} className={`absolute w-10 ${h === 0 ? 'items-start' : h === 24 ? 'items-end' : 'items-center'}`} style={{ left: h === 0 ? 0 : (h / 24) * largura - (h === 24 ? 40 : 20) }}>
+            <Texto tam={13} cor="mut">{h}h</Texto>
+          </View>
+        ))}
       </View>
     </View>
   );
