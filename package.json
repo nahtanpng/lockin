@@ -1,6 +1,8 @@
 {
   "name": "lockin",
-  "version": "1.0.0",
+  "version": "1.2.0",
+  "description": "Android app that blocks distracting apps and makes you wait 30 minutes to loosen any rule",
+  "license": "MIT",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",
