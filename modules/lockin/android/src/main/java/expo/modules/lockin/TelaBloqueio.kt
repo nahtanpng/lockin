@@ -139,7 +139,7 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
         LinearLayout.LayoutParams(MATCH_PARENT, px(if (baixa) 110 else 200)))
       addView(texto("Agora\nnão.", 128, "ArchivoExtraCondensed-Bold").apply {
         letterSpacing = -0.02f
-        setLineSpacing(0f, 0.9f)
+        setLineSpacing(0f, 0.95f)
         ViewCompat.setAccessibilityHeading(this, true)
       }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(16) })
       addView(texto(frase, 18, "Archivo-Regular").apply { setLineSpacing(0f, 1.2f) },

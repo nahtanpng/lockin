@@ -88,6 +88,12 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
       }
       return
     }
+    val classe = event.className?.toString() ?: ""
+    val ehTela = nucleo.apps.temTela(app, classe)
+    // Bolhas, alças e outras janelas flutuantes não são o app em uso (ex.: a da Samsung Wallet).
+    if (!ehTela && classe.startsWith("android")) return
+    // Só uma tela de verdade de um app liberado (ex.: despertador) tira a tela de bloqueio da frente.
+    if (tela.visivel && !ehTela) return
     val trocou = atual != app
     atual = app
     avaliar(app, abriu = trocou)
@@ -110,7 +116,7 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
   private fun decidir(app: String, usoMs: Long, abriu: Boolean) {
     val motivo = nucleo.motivo(app, usoMs)
     if (motivo == null) {
-      if (tela.visivel && !tela.previa) tela.esconder() // um app liberado (ex.: despertador) veio para a frente
+      if (tela.visivel && !tela.previa) tela.esconder()
       return agendar(app, usoMs)
     }
     if (tela.visivel) return
