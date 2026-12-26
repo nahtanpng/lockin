@@ -3,8 +3,10 @@
 App Android (só Android, APK pessoal) que bloqueia apps e exige 30 minutos de espera para afrouxar uma regra. Código, comentários e textos em português. Visão geral e comandos no `README.md`.
 
 - **Kotlin é a única fonte da verdade.** Regras e estado ficam em `modules/lockin/android`. O JS lê `painel()` e envia comandos; nunca decide se algo está liberado.
-- `Regras.kt`, `Relogio.kt` e `Sessoes.kt` são puros e testados com JUnit. Regra nova entra ali, com teste.
+- `Regras.kt`, `Relogio.kt`, `Sessoes.kt`, `Dias.kt` e `Frases.kt` são puros e testados com JUnit. Regra nova entra ali, com teste.
 - Todo afrouxamento passa pela espera. Um caminho novo que libere algo na hora é um defeito.
+- Um grupo é um alvo como um app: a regra dele fica em `Estado.apps`, com o id do grupo. Use `Regras.barreira` para saber se um app está barrado; `Regras.motivo` olha um alvo só.
+- Campo novo em `Estado` é lido com `opt*` em `Json.kt`, para as regras já salvas no celular sobreviverem à atualização.
 - Janelas flutuantes de outros apps também geram eventos de acessibilidade. Só uma Activity conta como "app em uso" (`Apps.temTela`).
 - Widgets são imagens desenhadas em `DesenhoWidget.kt`. Mudou o mostrador em `src/app/(tabs)/index.tsx`? Mude lá também e rode `npm run previas`.
 - Ao testar por adb, não use `am force-stop app.lockin`: desliga o serviço de acessibilidade.
