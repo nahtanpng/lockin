@@ -1,18 +1,43 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import '../global.css';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
-
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Aviso } from '@/components/Aviso';
+import { useConexao, usePainelOuNulo } from '@/lib/useLockin';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export const unstable_settings = { anchor: '(tabs)' };
+
+export default function Raiz() {
+  useConexao();
+  const painel = usePainelOuNulo();
+  const pronto = painel !== null;
+  const claro = painel?.tema === 'claro';
+  const fundo = claro ? '#F4F1EA' : '#0B0B0B';
+
+  useEffect(() => {
+    if (!pronto) return;
+    SystemUI.setBackgroundColorAsync(fundo);
+    SplashScreen.hideAsync();
+  }, [pronto, fundo]);
+
+  if (!pronto) return null;
+  const base = claro ? DefaultTheme : DarkTheme;
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={{ ...base, colors: { ...base.colors, background: fundo } }}>
+        <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="espera" />
+          <Stack.Screen name="permissoes" />
+        </Stack>
+        <Aviso />
+        <StatusBar style={claro ? 'dark' : 'light'} />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
