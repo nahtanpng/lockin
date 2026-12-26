@@ -62,6 +62,7 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
     }
     ContextCompat.registerReceiver(this, sistema, filtro, ContextCompat.RECEIVER_NOT_EXPORTED)
     principal.post(marcar)
+    Widgets.atualizar(this)
   }
 
   override fun onUnbind(intent: Intent?): Boolean {

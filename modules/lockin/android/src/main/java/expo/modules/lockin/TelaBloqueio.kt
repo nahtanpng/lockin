@@ -33,6 +33,7 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
   private val audio = servico.getSystemService(AudioManager::class.java)
   private val principal = Handler(Looper.getMainLooper())
   private var raiz: View? = null
+  private var ultimaFrase: String? = null
 
   var previa = false
     private set
@@ -125,7 +126,8 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
     val focoMs = e.focoFim?.let { it - nucleo.agora() } ?: 0
     val focoMin = ((focoMs + MINUTO - 1) / MINUTO).toInt()
     val alvo = if (motivo == Motivo.Foco) ALVO_FOCO else app
-    val frase = Textos.bloqueio(nucleo.apps.nome(app), motivo, e.regraDe(app).lim, nucleo.tentativasDeHoje(app), focoMin)
+    val causa = Textos.bloqueio(nucleo.apps.nome(app), motivo, e.regraDe(app).lim, nucleo.tentativasDeHoje(app), focoMin)
+    val frase = Frases.doBloqueio(nucleo.dadosDaFrase(app), anterior = ultimaFrase).also { ultimaFrase = it }
 
     val coluna = LinearLayout(servico).apply {
       orientation = LinearLayout.VERTICAL
@@ -133,14 +135,16 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
         LinearLayout.LayoutParams(px(80), px(28)).apply { bottomMargin = px(20) })
       val barras = (0 until 30).joinToString("") { i -> "M%.2f 0h7v200h-7z".format(java.util.Locale.US, 0.5 + i * 11.52) }
       addView(Desenho(servico, 342f, 200f, listOf(barras to cores.acento), esticar = true),
-        LinearLayout.LayoutParams(MATCH_PARENT, px(if (baixa) 110 else 200)))
-      addView(texto("Agora\nnão.", 128, "ArchivoExtraCondensed-Bold").apply {
+        LinearLayout.LayoutParams(MATCH_PARENT, px(if (baixa) 72 else 140)))
+      addView(texto("Agora\nnão.", if (baixa) 104 else 128, "ArchivoExtraCondensed-Bold").apply {
         letterSpacing = -0.02f
         setLineSpacing(0f, 0.95f)
         ViewCompat.setAccessibilityHeading(this, true)
       }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(16) })
-      addView(texto(frase, 18, "Archivo-Regular").apply { setLineSpacing(0f, 1.2f) },
-        LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(20) })
+      addView(texto(causa, 17, "Archivo-Regular").apply { setLineSpacing(0f, 1.2f) },
+        LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(16) })
+      addView(texto(frase, 20, "Archivo-SemiBold", cores.acento).apply { setLineSpacing(0f, 1.15f) },
+        LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(14) })
       addView(View(servico), LinearLayout.LayoutParams(0, 0, 1f))
       addView(botao("Sair", 60, cheio = true) { esconder() }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
       val pendente = e.espera?.id == alvo
