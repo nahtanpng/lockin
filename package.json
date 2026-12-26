@@ -35,9 +35,10 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "test": "vitest run src",
-    "test:nativo": "cd android && ./gradlew :lockin:testDebugUnitTest",
+    "test:nativo": "cd android && mise exec -- ./gradlew :lockin:testDebugUnitTest",
     "tipos": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "apk": "scripts/apk.sh"
   },
   "private": true
 }
