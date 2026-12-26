@@ -3,10 +3,9 @@ import { SectionList, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Subtitulo, Texto, Titulo, Toque, useCores } from '@/components/base';
 import { LinhaApp } from '@/components/LinhaApp';
-import { rel } from '@/lib/formato';
+import { rel, simples } from '@/lib/formato';
 import { concluir, mudar, usePainel, usePassou, type AppMedido } from '@/lib/useLockin';
 
-const simples = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const livre = (a: AppMedido) => a.regra === 'LIVRE' && !a.horarios.length;
 
 export default function Bloqueios() {

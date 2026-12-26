@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Subtitulo, Tela, Texto, Toque, useCores } from '@/components/base';
 import { LinhaApp } from '@/components/LinhaApp';
@@ -8,20 +7,11 @@ import { dur, minutosAcima } from '@/lib/formato';
 import { pinos } from '@/lib/geometria';
 import { faltaPermissao, usePainel, usePassou } from '@/lib/useLockin';
 
-let apresentado = false;
-
 export default function Hoje() {
   const p = usePainel();
   const cores = useCores();
   const lado = useLadoMostrador();
   const passou = usePassou(p.pausaMs !== null || p.apps.some((a) => a.livreMs !== null));
-  // No primeiro uso não há o que mostrar sem as permissões.
-  const semNada = !p.permissoes.acessibilidade && !p.permissoes.uso;
-  useEffect(() => {
-    if (semNada && !apresentado) router.push('/permissoes');
-    apresentado = true;
-  }, [semNada]);
-
   const total = p.blocos.reduce((a, b) => a + b, 0);
   const usados = p.apps.filter((a) => a.uso >= 0.5).sort((a, b) => b.uso - a.uso);
   const maior = Math.max(1, ...usados.map((a) => a.uso));

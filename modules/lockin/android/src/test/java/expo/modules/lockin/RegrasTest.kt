@@ -161,7 +161,7 @@ class RegrasTest {
       apps = mapOf(app to RegraApp(Regra.LIMITE, 45, listOf(noite, manha))),
       livresAte = mapOf(app to 99L),
       espera = Espera(app, "Exemplo", Mudanca(horarios = listOf(manha)), true, 7, true),
-      focoFim = 1, protecao = false, pausaFim = 2, meta = 90, aviso = false, tema = "claro",
+      focoFim = 1, protecao = false, pausaFim = 2, meta = 90, aviso = false, tema = "claro", configurado = true,
       tentativas = listOf(Tentativa(app, 123)),
     )
     assertEquals(e, Json.estado(org.json.JSONObject(Json.estado(e).toString())))

@@ -46,6 +46,7 @@ class LockinModule : Module() {
     Function("somarFoco") { nucleo.somarFoco().name }
     Function("encerrarFoco") { nucleo.encerrarFoco().name }
     Function("ajustar") { meta: Int?, aviso: Boolean?, tema: String? -> nucleo.ajustar(meta, aviso, tema).name }
+    Function("configurar") { meta: Int, bloquear: List<String> -> nucleo.configurar(meta, bloquear).name }
     Function("abrirPermissao") { qual: String -> Permissoes.abrir(contexto, qual) }
     Function("previa") { app: String -> BloqueioService.instancia?.previa(app); Unit }
     Function("acelerar") { fator: Int -> nucleo.acelerar(fator) }

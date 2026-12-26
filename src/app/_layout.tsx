@@ -31,7 +31,12 @@ export default function Raiz() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={{ ...base, colors: { ...base.colors, background: fundo } }}>
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-          <Stack.Screen name="(tabs)" />
+          <Stack.Protected guard={painel.configurado}>
+            <Stack.Screen name="(tabs)" />
+          </Stack.Protected>
+          <Stack.Protected guard={!painel.configurado}>
+            <Stack.Screen name="inicio" />
+          </Stack.Protected>
           <Stack.Screen name="espera" />
           <Stack.Screen name="permissoes" />
         </Stack>

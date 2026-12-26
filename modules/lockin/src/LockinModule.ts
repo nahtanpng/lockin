@@ -48,6 +48,7 @@ export type Painel = {
   meta: number;
   aviso: boolean;
   tema: 'claro' | 'escuro';
+  configurado: boolean;
   fator: number;
   depuracao: boolean;
   permissoes: Record<Permissao, boolean>;
@@ -71,6 +72,8 @@ declare class LockinModule extends NativeModule<{ mudou: (e: { avisos: string[] 
   somarFoco(): Resultado;
   encerrarFoco(): Resultado;
   ajustar(meta: number | null, aviso: boolean | null, tema: string | null): Resultado;
+  /** Termina a primeira abertura: grava a meta e bloqueia os apps escolhidos. */
+  configurar(meta: number, bloquear: string[]): Resultado;
   abrirPermissao(qual: string): void;
   previa(app: string): void;
   acelerar(fator: number): void;

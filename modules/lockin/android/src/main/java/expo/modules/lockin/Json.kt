@@ -39,7 +39,7 @@ object Json {
     }
     e.focoFim?.let { put("focoFim", it) }
     e.pausaFim?.let { put("pausaFim", it) }
-    put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("tema", e.tema)
+    put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("tema", e.tema).put("configurado", e.configurado)
     put("tentativas", JSONArray(e.tentativas.map { JSONObject().put("app", it.app).put("quando", it.quando) }))
   }
 
@@ -62,6 +62,7 @@ object Json {
       meta = o.getInt("meta"),
       aviso = o.getBoolean("aviso"),
       tema = o.getString("tema"),
+      configurado = o.optBoolean("configurado"),
       tentativas = o.getJSONArray("tentativas").objetos().map { Tentativa(it.getString("app"), it.getLong("quando")) },
     )
   }

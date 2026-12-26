@@ -85,3 +85,6 @@ export function textosEspera(e: Espera, app: AppMedido | undefined) {
     liberar,
   };
 }
+
+/** Para buscar sem ligar para acento e maiúscula. */
+export const simples = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

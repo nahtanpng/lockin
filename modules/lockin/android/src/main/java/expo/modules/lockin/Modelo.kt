@@ -60,6 +60,8 @@ data class Estado(
   val meta: Int = 240,
   val aviso: Boolean = true,
   val tema: String = "escuro",
+  /** Já passou pela configuração da primeira abertura. */
+  val configurado: Boolean = false,
   /** Hora do aparelho (epoch), só do dia corrente. */
   val tentativas: List<Tentativa> = emptyList(),
 ) {

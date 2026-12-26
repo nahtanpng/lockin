@@ -88,6 +88,18 @@ class Nucleo private constructor(private val contexto: Context) {
     )
   }
 
+  /** Fecha a configuração inicial: grava a meta e bloqueia os escolhidos. Só aperta, então vale na hora. */
+  fun configurar(meta: Int, bloquear: List<String>): Resultado {
+    val validos = bloquear.filter { apps.podeBloquear(it) }
+    return aplicar { e, _ ->
+      val novos = validos.associateWith { e.regraDe(it).copy(regra = Regra.BLOQUEADO) }
+      Regras.Saida(
+        e.copy(meta = meta.coerceIn(30, 720), apps = e.apps + novos, livresAte = e.livresAte - novos.keys, configurado = true),
+        Resultado.APLICADA,
+      )
+    }
+  }
+
   fun afrouxa(app: String, m: Mudanca): Boolean =
     estado().let { e -> e.protecao && e.regraDe(app).let { Regras.afrouxa(it, m.em(it)) } }
 
@@ -153,7 +165,7 @@ class Nucleo private constructor(private val contexto: Context) {
       } ?: JSONObject.NULL)
       .put("focoMs", e.focoFim?.let { it - agora } ?: JSONObject.NULL)
       .put("pausaMs", e.pausaFim?.let { it - agora } ?: JSONObject.NULL)
-      .put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("tema", e.tema)
+      .put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("tema", e.tema).put("configurado", e.configurado)
       .put("fator", relogio.fator).put("depuracao", depuracao)
       .put("permissoes", Permissoes.todas(contexto, uso))
   }
