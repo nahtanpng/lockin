@@ -1,74 +1,92 @@
 # Lock!n
 
-App Android de controle de tempo de tela. Ele mede o uso, bloqueia apps (sempre, por horário ou por limite diário) e faz você esperar **30 minutos** para afrouxar qualquer regra. Apertar uma regra vale na hora.
+An Android app that blocks distracting apps and makes you wait **30 minutes** before you can loosen any rule. Tightening a rule takes effect right away.
 
-Feito com React Native, Expo, Tailwind (Uniwind) e um módulo nativo em Kotlin. É para uso pessoal, instalado por APK.
+The wait is the point: by the time it ends, the urge has usually passed.
 
-## Rodar
+Built with React Native, Expo, Tailwind CSS (Uniwind) and a native Kotlin module. The interface is in Brazilian Portuguese.
 
-Precisa de Node, [mise](https://mise.jdx.dev) (instala o JDK 17) e do Android SDK em `~/Android/Sdk`.
+<p>
+  <img src="modules/lockin/android/src/main/res/drawable-nodpi/lockin_previa_hoje.png" alt="Today widget: a 24-hour dial with the day's total and the three most used apps" height="200">
+  <img src="modules/lockin/android/src/main/res/drawable-nodpi/lockin_previa_apps.png" alt="Time per app widget: the dial next to a list of apps" height="200">
+</p>
+<p>
+  <img src="modules/lockin/android/src/main/res/drawable-nodpi/lockin_previa_frase.png" alt="Phrase widget: a motivational phrase, the day's total and the goal streak" height="100">
+</p>
+
+<sub>Home screen widgets, drawn with sample data.</sub>
+
+## Features
+
+- **Blocking rules:** block an app all day, on a schedule, or after a daily limit.
+- **30-minute wait:** loosening a rule, ending the timer or turning protection off starts a countdown. When it ends, you can keep the rule, open the app for 15 minutes, or confirm the change.
+- **App groups:** put several apps under one rule. The limit adds up the time of all of them.
+- **Focus timer:** block everything except the phone and essential apps.
+- **Daily goal and streak:** see how many days in a row you stayed within your goal.
+- **Weekly summary:** daily totals, most used apps, a comparison with the week before, and a notification on Sundays.
+- **Motivational phrases:** a new one each time you try to open a blocked app.
+- **Widgets:** three resizable widgets, in light and dark themes.
+
+Usage data stays on the device. There is no account, server or analytics.
+
+## Getting started
+
+You need Node.js, [mise](https://mise.jdx.dev) (it installs JDK 17) and the Android SDK in `~/Android/Sdk`. The app requires Android 7.0 or newer.
 
 ```bash
 npm install
 mise install
-npm run android      # compila, instala no celular conectado e abre o Metro
+npm run android   # builds, installs on the connected phone and starts Metro
 ```
 
-O app não roda no Expo Go, por causa do módulo nativo.
+It does not run in Expo Go, because of the native module.
 
-No celular, libere na própria tela de permissões do app: acessibilidade, acesso ao uso, notificações e bateria. No Android 13 ou mais novo, pode ser preciso antes tocar em "Permitir configurações restritas" nas informações do app.
+On the phone, grant the permissions listed in the app: accessibility, usage access, notifications and battery. On Android 13 or newer, you may first have to choose "Allow restricted settings" in the system's app info screen.
 
-> **Não use "Forçar parada" no Lock!n:** o Android desliga o serviço de acessibilidade e os bloqueios param até você ligar de novo.
+> [!WARNING]
+> Do not use "Force stop" on Lock!n. Android turns its accessibility service off, and nothing is blocked until you turn it back on.
 
-## Gerar o APK
+## Building the APK
 
 ```bash
 npm run apk
 ```
 
-Na primeira vez o script cria a chave de assinatura em `~/.local/share/lockin-chave`. **Guarde uma cópia dessa pasta:** sem ela não dá para atualizar o app sem desinstalar e perder os dados.
+This creates a signed release APK for arm64 phones. The first run generates a signing key in `~/.local/share/lockin-chave`, outside the repository. **Back that folder up:** without it, you cannot update the installed app without losing its data.
 
-As versões de desenvolvimento e de release têm assinaturas diferentes. Para trocar uma pela outra é preciso desinstalar.
+To update an installed app and keep its rules, raise `version` and `versionCode` in `app.json` and install the new APK over it. Development and release builds have different signatures, so switching between them requires uninstalling.
 
-Para atualizar o app instalado sem perder as regras, aumente `version` e `versionCode` no `app.json` e instale o APK por cima.
+## Scripts
 
-## Grupos, sequência e semana
+| Command | What it does |
+| --- | --- |
+| `npm test` | Tests formatting and geometry (Vitest) |
+| `npm run test:nativo` | Tests rules, groups, phrases, weekly summary and widget drawing (JUnit and Robolectric) |
+| `npm run previas` | Redraws the images of the widget picker |
+| `npm run tipos` | Type checks the project |
+| `npm run lint` | Runs the linter |
 
-- **Grupos:** vários apps sob uma regra só. O limite soma o uso de todos. Cada app fica em no máximo um grupo e mantém a própria regra; vale a mais rígida. Tirar um app ou apagar o grupo leva 30 minutos.
-- **Dias seguidos na meta:** cada dia é julgado pela meta que valia nele. O app guarda 60 dias, a partir da instalação: o Android só mantém os últimos dias de uso.
-- **Semana:** vai de segunda a domingo. A comparação com a semana anterior usa só os dias já encerrados. Um aviso chega aos domingos, às 20h, e pode ser desligado em Ajustes.
+The native scripts need the generated `android` folder. `npm run android` creates it, or run `npx expo prebuild --platform android`.
 
-## Widgets
+Development builds have a button in Settings that speeds time up 60×, so the 30-minute wait takes 30 seconds.
 
-- **Hoje** (2×2): o mostrador do dia, com o total e a meta, e os três apps mais usados.
-- **Tempo por app** (4×2): o mostrador e a lista de apps. Mais alto, ganha também a frase.
-- **Frase** (4×1): uma frase nova por hora, o total do dia e os dias seguidos na meta.
+## How it works
 
-Todos podem ser redimensionados e seguem o tema escolhido em Ajustes. Eles se atualizam quando você volta para a tela inicial e, no mínimo, a cada 30 minutos.
+- **Kotlin decides, React Native displays.** State and rules live in `modules/lockin`, because blocking has to work while the app is closed.
+- **Detection:** an accessibility service is told when the app in front changes. It reads package and window names, never the content of the screen.
+- **Blocking:** a native screen covers the blocked app, which is then sent to the background.
+- **Measuring:** screen time comes from Android's `UsageStatsManager`.
+- **Waiting:** the countdown uses the device's internal clock, so changing the time does not shorten it.
 
-O desenho fica em `DesenhoWidget.kt`. `npm run test:nativo` desenha todos os tamanhos em `modules/lockin/android/build/widgets`, sem precisar de celular, e `npm run previas` atualiza as imagens do seletor de widgets.
+Code, comments and interface text are in Portuguese.
 
-## Verificar
+## Known limitations
 
-```bash
-npm test             # formatadores e geometria
-npm run test:nativo  # regras, grupos, frases, semana e desenho dos widgets
-npm run tipos
-npm run lint
-```
+- Uninstalling the app, clearing its data or turning off accessibility gets around the wait.
+- Picture-in-picture video is not blocked.
+- Changing the device's date resets the daily limits.
+- Android keeps only a few days of usage history, so longer comparisons start from the day you install the app.
 
-Na versão de desenvolvimento, Ajustes tem um botão que acelera o tempo 60×: a espera de 30 minutos passa em 30 segundos.
+## License
 
-## Como funciona
-
-- **Kotlin decide, React Native mostra.** O estado e as regras ficam em `modules/lockin`, porque o bloqueio precisa funcionar com o app fechado.
-- **Detecção:** um serviço de acessibilidade recebe a troca de app. Ele lê só o nome do pacote e da janela, nunca o conteúdo.
-- **Bloqueio:** uma tela nativa cobre o app, que vai para o fundo.
-- **Medição:** `UsageStatsManager` do Android.
-- **Espera:** usa o relógio interno do aparelho, então mudar a hora não adianta.
-
-## Limites conhecidos
-
-- Desinstalar o app ou desligar a acessibilidade fura a espera.
-- Vídeo em janela flutuante não é bloqueado.
-- Mudar a data do aparelho zera o limite diário.
+[MIT](LICENSE). The Archivo fonts in `assets/fonts` are licensed separately, under the [SIL Open Font License](assets/fonts/OFL.txt).
