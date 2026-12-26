@@ -39,23 +39,59 @@ object Regras {
     return antes.indices.any { antes[it] && !depois[it] }
   }
 
-  /** Por que o app está barrado agora, sem contar o timer. Nulo se estiver livre. */
-  fun motivo(e: Estado, app: String, usoMs: Long, dia: Int, minuto: Int, agora: Long): Motivo? {
-    if (!e.protecao || (e.livresAte[app] ?: 0) > agora) return null
-    val r = e.regraDe(app)
+  /** Como a de cima, contando também quem sai de um grupo que tem regra. */
+  fun afrouxa(e: Estado, alvo: String, m: Mudanca): Boolean {
+    val atual = e.regraDe(alvo)
+    if (afrouxa(atual, m.em(atual))) return true
+    return !atual.padrao && e.grupo(alvo)?.membros.orEmpty().any { it in m.tirar }
+  }
+
+  /** Tempo de hoje do app, ou a soma dos membros se o alvo for um grupo. */
+  fun usoDe(e: Estado, alvo: String, porApp: Map<String, Long>): Long =
+    e.grupo(alvo)?.membros?.sumOf { porApp[it] ?: 0 } ?: porApp[alvo] ?: 0
+
+  /** O que barra o app agora, sem contar o timer. Vale a regra mais rígida entre a dele e a do grupo. */
+  fun barreira(e: Estado, app: String, porApp: Map<String, Long>, dia: Int, minuto: Int, agora: Long): Barreira? =
+    e.alvosDe(app).firstNotNullOfOrNull { alvo ->
+      motivo(e, alvo, usoDe(e, alvo, porApp), dia, minuto, agora)?.let { Barreira(alvo, it) }
+    }
+
+  /** Se a regra deste alvo, sozinha, barra agora. Nulo se não. */
+  fun motivo(e: Estado, alvo: String, usoMs: Long, dia: Int, minuto: Int, agora: Long): Motivo? {
+    if (!e.protecao || (e.livresAte[alvo] ?: 0) > agora) return null
+    val r = e.regraDe(alvo)
     if (r.regra == Regra.BLOQUEADO) return Motivo.Bloqueado
     if (r.regra == Regra.LIMITE && usoMs >= r.lim * MINUTO) return Motivo.Limite
     return horarioAtivo(r.horarios, dia, minuto)?.let { Motivo.NoHorario(it) }
   }
 
-  fun mudar(e: Estado, app: String, nome: String, m: Mudanca, daTela: Boolean, agora: Long): Saida {
+  fun mudar(e: Estado, alvo: String, nome: String, m: Mudanca, daTela: Boolean, agora: Long): Saida {
     if (m.horarios?.any { !it.valido } == true) return Saida(e, Resultado.RECUSADA)
-    val atual = e.regraDe(app)
-    val nova = m.em(atual)
-    if (e.protecao && afrouxa(atual, nova)) return pedir(e, Espera(app, nome, m, daTela, agora))
+    // Entrar aqui tiraria o app do grupo em que ele já está, e isso afrouxaria sem espera.
+    if (m.por.any { app -> e.grupoDe(app)?.let { it.id != alvo } == true }) return Saida(e, Resultado.RECUSADA)
+    if (e.protecao && afrouxa(e, alvo, m)) return pedir(e, Espera(alvo, nome, m, daTela, agora))
+    val novo = trocar(e, alvo, m)
     // Só mexer em horário não encerra uma liberação temporária em curso.
-    val livres = if (m.regra != null) e.livresAte - app else e.livresAte
-    return Saida(e.copy(apps = e.apps + (app to nova), livresAte = livres), Resultado.APLICADA)
+    return Saida(if (m.regra != null) novo.copy(livresAte = novo.livresAte - alvo) else novo, Resultado.APLICADA)
+  }
+
+  /** Aplica a mudança, sem perguntar se podia. Um grupo que fica vazio deixa de existir. */
+  private fun trocar(e: Estado, alvo: String, m: Mudanca): Estado {
+    // O grupo pode ter sido apagado com a proteção pausada, enquanto a espera corria.
+    if (alvo.startsWith(PREFIXO_GRUPO) && e.grupo(alvo) == null) return e
+    val novo = e.copy(apps = e.apps + (alvo to m.em(e.regraDe(alvo))))
+    val g = e.grupo(alvo) ?: return novo
+    val membros = g.membros - m.tirar + m.por.filter { (e.grupoDe(it) ?: g).id == g.id }
+    if (membros.isEmpty()) return e.copy(apps = e.apps - alvo, livresAte = e.livresAte - alvo, grupos = e.grupos - g)
+    return novo.copy(grupos = e.grupos.map { if (it.id == alvo) it.copy(membros = membros) else it })
+  }
+
+  /** Um grupo novo só soma restrição, então vale na hora. */
+  fun criarGrupo(e: Estado, g: Grupo, m: Mudanca): Saida {
+    val regra = m.em(RegraApp())
+    if (g.nome.isBlank() || g.membros.isEmpty() || e.grupo(g.id) != null || g.membros.any { e.grupoDe(it) != null } ||
+      regra.horarios.any { !it.valido }) return Saida(e, Resultado.RECUSADA)
+    return Saida(e.copy(grupos = e.grupos + g, apps = e.apps + (g.id to regra)), Resultado.APLICADA)
   }
 
   fun desligarProtecao(e: Estado, agora: Long): Saida {
@@ -85,7 +121,7 @@ object Regras {
     val novo = when (esp.id) {
       ALVO_TUDO -> base.copy(protecao = false, pausaFim = null)
       ALVO_FOCO -> base.copy(focoFim = null)
-      else -> base.copy(apps = e.apps + (esp.id to esp.para.em(e.regraDe(esp.id))), livresAte = e.livresAte - esp.id)
+      else -> trocar(base, esp.id, esp.para).let { it.copy(livresAte = it.livresAte - esp.id) }
     }
     return Saida(novo, Resultado.APLICADA)
   }

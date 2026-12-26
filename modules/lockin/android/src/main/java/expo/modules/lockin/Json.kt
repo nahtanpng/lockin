@@ -18,12 +18,16 @@ object Json {
     m.regra?.let { put("regra", it.name) }
     m.lim?.let { put("lim", it) }
     m.horarios?.let { put("horarios", horarios(it)) }
+    if (m.por.isNotEmpty()) put("por", JSONArray(m.por))
+    if (m.tirar.isNotEmpty()) put("tirar", JSONArray(m.tirar))
   }
 
   fun mudanca(o: JSONObject) = Mudanca(
     regra = if (o.has("regra")) Regra.valueOf(o.getString("regra")) else null,
     lim = if (o.has("lim")) o.getInt("lim") else null,
     horarios = o.optJSONArray("horarios")?.let { horarios(it) },
+    por = o.textos("por"),
+    tirar = o.textos("tirar"),
   )
 
   fun estado(e: Estado) = JSONObject().apply {
@@ -41,6 +45,7 @@ object Json {
     e.pausaFim?.let { put("pausaFim", it) }
     put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("tema", e.tema).put("configurado", e.configurado)
     put("tentativas", JSONArray(e.tentativas.map { JSONObject().put("app", it.app).put("quando", it.quando) }))
+    put("grupos", JSONArray(e.grupos.map { JSONObject().put("id", it.id).put("nome", it.nome).put("membros", JSONArray(it.membros)) }))
   }
 
   fun estado(o: JSONObject): Estado {
@@ -64,6 +69,8 @@ object Json {
       tema = o.getString("tema"),
       configurado = o.optBoolean("configurado"),
       tentativas = o.getJSONArray("tentativas").objetos().map { Tentativa(it.getString("app"), it.getLong("quando")) },
+      // Não existia na versão 1.1.
+      grupos = o.optJSONArray("grupos")?.objetos().orEmpty().map { Grupo(it.getString("id"), it.getString("nome"), it.textos("membros")) },
     )
   }
 
@@ -82,5 +89,7 @@ object Json {
     Relogio.Ponto(o.getLong("base"), o.getLong("ref"), o.getInt("inicializacao"), o.getInt("fator"))
 
   private fun JSONArray.objetos() = (0 until length()).map { getJSONObject(it) }
+  private fun JSONObject.textos(chave: String): Set<String> =
+    optJSONArray(chave)?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet()
   private fun JSONObject.longOuNulo(chave: String) = if (has(chave)) getLong(chave) else null
 }

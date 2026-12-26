@@ -167,4 +167,85 @@ class RegrasTest {
     assertEquals(e, Json.estado(org.json.JSONObject(Json.estado(e).toString())))
     assertEquals(Estado(), Json.estado(org.json.JSONObject(Json.estado(Estado()).toString())))
   }
+
+  // Grupos
+
+  private val redes = Grupo("grupo-1", "Redes", setOf("a", "b"))
+  private fun comGrupo(regra: RegraApp = RegraApp(Regra.LIMITE, 45)) = Estado(apps = mapOf(redes.id to regra), grupos = listOf(redes))
+  private fun barreira(e: Estado, app: String, uso: Map<String, Long>, agora: Long = 0) = Regras.barreira(e, app, uso, 1, 600, agora)
+
+  @Test fun `limite do grupo soma os membros e nao pega os outros`() {
+    val uso = mapOf("a" to 30 * MINUTO, "b" to 15 * MINUTO, "c" to 500 * MINUTO)
+    assertEquals(Barreira(redes.id, Motivo.Limite), barreira(comGrupo(), "a", uso))
+    assertEquals(Barreira(redes.id, Motivo.Limite), barreira(comGrupo(), "b", uso))
+    assertNull(barreira(comGrupo(), "c", uso))
+    assertNull(barreira(comGrupo(), "a", uso + ("b" to 14 * MINUTO)))
+  }
+
+  @Test fun `vale a mais rigida entre app e grupo`() {
+    val e = comGrupo().let { it.copy(apps = it.apps + ("a" to RegraApp(Regra.BLOQUEADO))) }
+    assertEquals(Barreira("a", Motivo.Bloqueado), barreira(e, "a", emptyMap()))
+    assertNull(barreira(e, "b", emptyMap()))
+    // Liberar só o app não fura o grupo.
+    val livre = e.copy(livresAte = mapOf("a" to MINUTO))
+    assertEquals(Barreira(redes.id, Motivo.Limite), barreira(livre, "a", mapOf("b" to 45 * MINUTO)))
+  }
+
+  @Test fun `por no grupo vale na hora e tirar espera`() {
+    val e = comGrupo()
+    val mais = Regras.mudar(e, redes.id, "Redes", Mudanca(por = setOf("c")), false, 0)
+    assertEquals(Resultado.APLICADA, mais.resultado)
+    assertEquals(setOf("a", "b", "c"), mais.estado.grupo(redes.id)!!.membros)
+
+    val menos = Regras.mudar(e, redes.id, "Redes", Mudanca(tirar = setOf("a")), false, 0)
+    assertEquals(Resultado.ESPERA, menos.resultado)
+    assertEquals(setOf("a", "b"), menos.estado.grupo(redes.id)!!.membros)
+    // Quem entrou durante a espera não sai junto.
+    val durante = Regras.mudar(menos.estado, redes.id, "Redes", Mudanca(por = setOf("c")), false, 1).estado
+    val fim = Regras.liberar(durante, DURACAO_ESPERA)
+    assertEquals(setOf("b", "c"), fim.estado.grupo(redes.id)!!.membros)
+  }
+
+  @Test fun `apagar espera e leva a regra junto`() {
+    val pedido = Regras.mudar(comGrupo(), redes.id, "Redes", Mudanca(tirar = redes.membros), false, 0)
+    assertEquals(Resultado.ESPERA, pedido.resultado)
+    val fim = Regras.liberar(pedido.estado, DURACAO_ESPERA).estado
+    assertTrue(fim.grupos.isEmpty() && redes.id !in fim.apps)
+    // Sem regra, o grupo não prende ninguém e sai na hora.
+    val solto = Regras.mudar(comGrupo(RegraApp()), redes.id, "Redes", Mudanca(tirar = redes.membros), false, 0)
+    assertEquals(Resultado.APLICADA, solto.resultado)
+    assertTrue(solto.estado.grupos.isEmpty())
+  }
+
+  @Test fun `um app nao entra em dois grupos`() {
+    val dois = Regras.criarGrupo(comGrupo(), Grupo("grupo-2", "Jogos", setOf("c")), Mudanca(regra = Regra.BLOQUEADO))
+    assertEquals(Resultado.APLICADA, dois.resultado)
+    assertEquals(Resultado.RECUSADA, Regras.mudar(dois.estado, "grupo-2", "Jogos", Mudanca(por = setOf("a")), false, 0).resultado)
+    assertEquals(Resultado.RECUSADA, Regras.criarGrupo(comGrupo(), Grupo("grupo-3", "X", setOf("a")), Mudanca()).resultado)
+    assertEquals(Resultado.RECUSADA, Regras.criarGrupo(comGrupo(), Grupo("grupo-3", " ", setOf("c")), Mudanca()).resultado)
+    assertEquals(Resultado.RECUSADA, Regras.criarGrupo(comGrupo(), Grupo("grupo-3", "X", emptySet()), Mudanca()).resultado)
+  }
+
+  @Test fun `grupo liberado por 15 minutos volta sozinho`() {
+    val pedido = Regras.mudar(comGrupo(RegraApp(Regra.BLOQUEADO)), redes.id, "Redes", Mudanca(regra = Regra.LIVRE), false, 0).estado
+    val livre = Regras.liberar15(pedido, DURACAO_ESPERA).estado
+    assertNull(barreira(livre, "a", emptyMap(), DURACAO_ESPERA + 1))
+    val depois = Regras.avancar(livre, DURACAO_ESPERA + DURACAO_LIVRE).first
+    assertEquals(Barreira(redes.id, Motivo.Bloqueado), barreira(depois, "a", emptyMap(), DURACAO_ESPERA + DURACAO_LIVRE))
+  }
+
+  @Test fun `afrouxar a regra do grupo espera`() {
+    assertEquals(Resultado.ESPERA, Regras.mudar(comGrupo(), redes.id, "Redes", Mudanca(lim = 60), false, 0).resultado)
+    assertEquals(Resultado.APLICADA, Regras.mudar(comGrupo(), redes.id, "Redes", Mudanca(lim = 30), false, 0).resultado)
+  }
+
+  @Test fun `grupos sobrevivem ao JSON e o estado da versao 1_1 abre`() {
+    val e = Regras.mudar(comGrupo(), redes.id, "Redes", Mudanca(tirar = setOf("a"), por = setOf("c")), false, 0).estado
+    assertEquals(e, Json.estado(org.json.JSONObject(Json.estado(e).toString())))
+    val antigo = """{"apps":{"com.instagram.android":{"regra":"BLOQUEADO","lim":15,"horarios":[]}},"livresAte":{},"protecao":true,
+      "meta":120,"aviso":true,"tema":"escuro","configurado":true,"tentativas":[]}"""
+    val lido = Json.estado(org.json.JSONObject(antigo))
+    assertEquals(Regra.BLOQUEADO, lido.regraDe("com.instagram.android").regra)
+    assertTrue(lido.grupos.isEmpty() && lido.meta == 120 && lido.configurado)
+  }
 }

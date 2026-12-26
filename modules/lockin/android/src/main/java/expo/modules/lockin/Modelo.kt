@@ -8,6 +8,8 @@ const val DURACAO_LIVRE = 15 * MINUTO
 /** Alvos de espera que não são apps. */
 const val ALVO_TUDO = "tudo"
 const val ALVO_FOCO = "foco"
+/** Começo do id de um grupo. O hífen garante que nunca coincide com um pacote. */
+const val PREFIXO_GRUPO = "grupo-"
 
 /** Em ordem de rigor: a comparação de `ordinal` diz se uma troca afrouxa. */
 enum class Regra { LIVRE, LIMITE, BLOQUEADO }
@@ -25,8 +27,20 @@ data class RegraApp(
   val padrao get() = regra == Regra.LIVRE && horarios.isEmpty()
 }
 
-/** Troca parcial de regra: campos nulos ficam como estão. */
-data class Mudanca(val regra: Regra? = null, val lim: Int? = null, val horarios: List<Horario>? = null) {
+/** Vários apps sob uma regra só, guardada em [Estado.apps] com o id do grupo. */
+data class Grupo(val id: String, val nome: String, val membros: Set<String>)
+
+/**
+ * Troca parcial de regra: campos nulos ficam como estão. `por` e `tirar` são os apps que entram e saem
+ * de um grupo; guardar a diferença evita que uma espera desfaça o que mudou enquanto ela corria.
+ */
+data class Mudanca(
+  val regra: Regra? = null,
+  val lim: Int? = null,
+  val horarios: List<Horario>? = null,
+  val por: Set<String> = emptySet(),
+  val tirar: Set<String> = emptySet(),
+) {
   fun em(atual: RegraApp) = RegraApp(
     regra = regra ?: atual.regra,
     lim = (lim ?: atual.lim).coerceIn(15, 240),
@@ -64,8 +78,15 @@ data class Estado(
   val configurado: Boolean = false,
   /** Hora do aparelho (epoch), só dos últimos dias: os encerrados viram [Dia]. */
   val tentativas: List<Tentativa> = emptyList(),
+  /** Cada app fica em no máximo um. */
+  val grupos: List<Grupo> = emptyList(),
 ) {
-  fun regraDe(app: String) = apps[app] ?: RegraApp()
+  fun regraDe(alvo: String) = apps[alvo] ?: RegraApp()
+  fun grupo(id: String) = grupos.find { it.id == id }
+  fun grupoDe(app: String) = grupos.find { app in it.membros }
+
+  /** De quem são as regras que valem para o app: dele e do grupo. */
+  fun alvosDe(app: String) = listOfNotNull(app, grupoDe(app)?.id)
 }
 
 sealed interface Motivo {
@@ -74,6 +95,9 @@ sealed interface Motivo {
   data object Foco : Motivo
   data class NoHorario(val horario: Horario) : Motivo
 }
+
+/** O que barra um app e de quem é a regra: do próprio app, do grupo dele ou do timer. */
+data class Barreira(val alvo: String, val motivo: Motivo)
 
 sealed interface Evento {
   data object EsperaPronta : Evento
