@@ -37,5 +37,17 @@
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
       </intent-filter>
     </receiver>
+    <receiver android:name=".WidgetHoje" android:exported="false" android:label="Hoje">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/lockin_widget_hoje" />
+    </receiver>
+    <receiver android:name=".WidgetApps" android:exported="false" android:label="Tempo por app">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/lockin_widget_apps" />
+    </receiver>
   </application>
 </manifest>

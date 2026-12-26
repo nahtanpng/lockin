@@ -38,7 +38,10 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
     override fun onReceive(c: Context, i: Intent) {
       when (i.action) {
         Intent.ACTION_SCREEN_OFF -> { tela.esconder(); principal.removeCallbacks(reavaliar) }
-        Intent.ACTION_USER_PRESENT, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> reavaliar.run()
+        Intent.ACTION_USER_PRESENT, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+          reavaliar.run()
+          Widgets.atualizar(c, FOLGA_WIDGET)
+        }
         Intent.ACTION_SHUTDOWN -> nucleo.marcar()
       }
     }
@@ -85,6 +88,8 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
       if (app == packageName || nucleo.apps.ehInicio(app)) {
         atual = app
         principal.removeCallbacks(reavaliar)
+        // Voltou para a tela inicial: é agora que os widgets ficam à vista.
+        if (app != packageName) Widgets.atualizar(this, FOLGA_WIDGET)
       }
       return
     }
@@ -170,6 +175,7 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
   }
 
   companion object {
+    private const val FOLGA_WIDGET = 15_000L
     @Volatile var instancia: BloqueioService? = null
       private set
   }
