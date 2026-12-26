@@ -112,23 +112,24 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
 
   private fun avaliar(app: String, abriu: Boolean) {
     principal.removeCallbacks(reavaliar)
-    if (nucleo.estado().regraDe(app).regra != Regra.LIMITE) return decidir(app, 0, abriu)
+    val e = nucleo.estado()
+    if (e.alvosDe(app).none { e.regraDe(it).regra == Regra.LIMITE }) return decidir(app, emptyMap(), abriu)
     fundo.execute {
-      val usado = nucleo.uso.hoje().porApp[app] ?: 0
-      principal.post { if (atual == app) decidir(app, usado, abriu) }
+      val porApp = nucleo.uso.hoje().porApp
+      principal.post { if (atual == app) decidir(app, porApp, abriu) }
     }
   }
 
-  private fun decidir(app: String, usoMs: Long, abriu: Boolean) {
-    val motivo = nucleo.motivo(app, usoMs)
-    if (motivo == null) {
+  private fun decidir(app: String, porApp: Map<String, Long>, abriu: Boolean) {
+    val barreira = nucleo.barreira(app, porApp)
+    if (barreira == null) {
       if (tela.visivel && !tela.previa) tela.esconder()
-      return agendar(app, usoMs)
+      return agendar(app, porApp)
     }
     if (tela.visivel) return
     if (abriu) contar(app)
     // Sai do app por trás da tela, para vídeo e áudio pararem.
-    tela.mostrar(app, motivo) { performGlobalAction(GLOBAL_ACTION_HOME) }
+    tela.mostrar(app, barreira) { performGlobalAction(GLOBAL_ACTION_HOME) }
   }
 
   /** Alguns apps abrem várias telas seguidas; conta como uma tentativa só. */
@@ -140,38 +141,39 @@ class BloqueioService : AccessibilityService(), Nucleo.Ouvinte {
   }
 
   /** Marca a próxima checagem para o instante em que a situação do app pode mudar. */
-  private fun agendar(app: String, usoMs: Long) {
+  private fun agendar(app: String, porApp: Map<String, Long>) {
     if (!nucleo.apps.podeBloquear(app)) return
     val e = nucleo.estado()
-    val r = e.regraDe(app)
-    val livreAte = e.livresAte[app]
     val esperas = mutableListOf<Long>()
-    livreAte?.let { esperas += nucleo.faltaReal(it) }
     e.pausaFim?.let { esperas += nucleo.faltaReal(it) }
-    if (e.protecao && livreAte == null) {
-      if (r.regra == Regra.LIMITE) {
-        val resta = r.lim * MINUTO - usoMs
-        esperas += resta
-        if (e.aviso) {
-          if (resta > 5 * MINUTO) esperas += resta - 5 * MINUTO
-          else if (avisados.add("$app ${Uso.inicioDoDia(0)}")) {
-            Avisos.limitePerto(this, nucleo.apps.nome(app), ((resta + MINUTO - 1) / MINUTO).toInt())
-          }
-        }
-      }
-      val (dia, minuto) = Uso.diaEMinuto()
-      Regras.minutosAteHorario(r.horarios, dia, minuto)?.let {
-        esperas += it * MINUTO - System.currentTimeMillis() % MINUTO
-      }
+    for (alvo in e.alvosDe(app)) {
+      val livreAte = e.livresAte[alvo]
+      if (livreAte != null) esperas += nucleo.faltaReal(livreAte)
+      else if (e.protecao) esperas += proximas(e, alvo, Regras.usoDe(e, alvo, porApp))
     }
     esperas.minOrNull()?.let { principal.postDelayed(reavaliar, it.coerceAtLeast(0) + 250) }
   }
 
+  /** Quanto falta, em ms, para a regra do alvo pedir algo: avisar, bater o limite ou entrar num horário. */
+  private fun proximas(e: Estado, alvo: String, usoMs: Long): List<Long> = buildList {
+    val r = e.regraDe(alvo)
+    if (r.regra == Regra.LIMITE) {
+      val resta = r.lim * MINUTO - usoMs
+      add(resta)
+      if (e.aviso) {
+        if (resta > 5 * MINUTO) add(resta - 5 * MINUTO)
+        else if (avisados.add("$alvo ${Uso.inicioDoDia(0)}")) {
+          Avisos.limitePerto(this@BloqueioService, e.grupo(alvo)?.nome ?: nucleo.apps.nome(alvo), ((resta + MINUTO - 1) / MINUTO).toInt())
+        }
+      }
+    }
+    val (dia, minuto) = Uso.diaEMinuto()
+    Regras.minutosAteHorario(r.horarios, dia, minuto)?.let { add(it * MINUTO - System.currentTimeMillis() % MINUTO) }
+  }
+
   fun previa(app: String) {
     principal.post {
-      val r = nucleo.estado().regraDe(app)
-      val usado = nucleo.uso.hoje(10_000).porApp[app] ?: 0
-      nucleo.motivo(app, if (r.regra == Regra.LIMITE) usado else 0)?.let { tela.mostrar(app, it, previa = true) }
+      nucleo.barreira(app, nucleo.uso.hoje(10_000).porApp)?.let { tela.mostrar(app, it, previa = true) }
     }
   }
 

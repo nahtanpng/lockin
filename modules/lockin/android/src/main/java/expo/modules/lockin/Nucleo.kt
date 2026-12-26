@@ -66,9 +66,21 @@ class Nucleo private constructor(private val contexto: Context) {
   }
 
   fun mudar(app: String, m: Mudanca, daTela: Boolean = false): Resultado {
-    if (!apps.podeBloquear(app)) return Resultado.RECUSADA
-    val nome = apps.nome(app)
+    val nome = estado().grupo(app)?.nome ?: apps.nome(app).takeIf { apps.podeBloquear(app) } ?: return Resultado.RECUSADA
+    if (m.por.any { !apps.podeBloquear(it) }) return Resultado.RECUSADA
     return aplicar { e, agora -> Regras.mudar(e, app, nome, m, daTela, agora) }
+  }
+
+  /** Devolve o id do grupo criado, ou nulo se foi recusado. */
+  fun criarGrupo(nome: String, membros: Set<String>, m: Mudanca): String? {
+    if (membros.any { !apps.podeBloquear(it) }) return null
+    val g = Grupo(PREFIXO_GRUPO + java.util.UUID.randomUUID(), nome.trim(), membros)
+    return g.id.takeIf { aplicar { e, _ -> Regras.criarGrupo(e, g, m) } == Resultado.APLICADA }
+  }
+
+  fun renomearGrupo(id: String, nome: String) = aplicar { e, _ ->
+    if (nome.isBlank()) Regras.Saida(e, Resultado.RECUSADA)
+    else Regras.Saida(e.copy(grupos = e.grupos.map { if (it.id == id) it.copy(nome = nome.trim()) else it }), Resultado.APLICADA)
   }
 
   fun desligarProtecao() = aplicar(Regras::desligarProtecao)
@@ -104,7 +116,7 @@ class Nucleo private constructor(private val contexto: Context) {
   }
 
   fun afrouxa(app: String, m: Mudanca): Boolean =
-    estado().let { e -> e.protecao && e.regraDe(app).let { Regras.afrouxa(it, m.em(it)) } }
+    estado().let { e -> e.protecao && Regras.afrouxa(e, app, m) }
 
   fun registrarTentativa(app: String) = aplicar { e, _ ->
     val recentes = e.tentativas.filter { it.quando >= Uso.inicioDoDia(Uso.DIAS_DO_ANDROID) }
@@ -113,13 +125,13 @@ class Nucleo private constructor(private val contexto: Context) {
 
   fun tentativasDeHoje(app: String? = null) = estado().tentativas.count { (app == null || it.app == app) && it.quando >= Uso.inicioDoDia(0) }
 
-  /** Por que o app deve ser barrado agora. O timer vale mesmo com a proteção desligada. */
-  fun motivo(app: String, usoMs: Long): Motivo? {
+  /** O que barra o app agora. O timer vale mesmo com a proteção desligada. */
+  fun barreira(app: String, porApp: Map<String, Long>): Barreira? {
     val e = estado()
-    if (e.focoFim != null && apps.podeBloquearNoFoco(app)) return Motivo.Foco
+    if (e.focoFim != null && apps.podeBloquearNoFoco(app)) return Barreira(ALVO_FOCO, Motivo.Foco)
     if (!apps.podeBloquear(app)) return null
     val (dia, minuto) = Uso.diaEMinuto()
-    return Regras.motivo(e, app, usoMs, dia, minuto, agora())
+    return Regras.barreira(e, app, porApp, dia, minuto, agora())
   }
 
   @Synchronized fun agora() = relogio.agora()
@@ -169,22 +181,33 @@ class Nucleo private constructor(private val contexto: Context) {
     val inicio = Uso.inicioDoDia(0)
     val lista = apps.lista()
     val blocos = LongArray(BLOCOS)
-    val linhas = lista.map { a ->
-      hoje.blocos[a.id]?.forEachIndexed { i, ms -> blocos[i] += ms }
-      val r = e.regraDe(a.id)
-      val ms = hoje.porApp[a.id] ?: 0
-      val motivo = if (a.fixo) null else Regras.motivo(e, a.id, ms, dia, minuto, agora)
-      JSONObject().put("id", a.id).put("nome", a.nome).put("fixo", a.fixo)
-        .put("regra", r.regra.name).put("lim", r.lim).put("horarios", Json.horarios(r.horarios))
+    fun regra(alvo: String): JSONObject {
+      val r = e.regraDe(alvo)
+      val ms = Regras.usoDe(e, alvo, hoje.porApp)
+      return JSONObject().put("id", alvo).put("regra", r.regra.name).put("lim", r.lim).put("horarios", Json.horarios(r.horarios))
         .put("uso", ms / MINUTO.toDouble())
-        .put("semana", JSONArray(semana.map { it[a.id] ?: 0 }))
-        .put("barrado", motivo != null)
         .put("limiteAtingido", r.regra == Regra.LIMITE && ms >= r.lim * MINUTO)
         .put("horarioAte", Regras.horarioAtivo(r.horarios, dia, minuto)?.ate ?: JSONObject.NULL)
-        .put("livreMs", e.livresAte[a.id]?.let { it - agora } ?: JSONObject.NULL)
+        .put("livreMs", e.livresAte[alvo]?.let { it - agora } ?: JSONObject.NULL)
+    }
+    val linhas = lista.map { a ->
+      hoje.blocos[a.id]?.forEachIndexed { i, ms -> blocos[i] += ms }
+      val barreira = if (a.fixo) null else Regras.barreira(e, a.id, hoje.porApp, dia, minuto, agora)
+      regra(a.id).put("nome", a.nome).put("fixo", a.fixo)
+        .put("semana", JSONArray(semana.map { it[a.id] ?: 0 }))
+        .put("barrado", barreira != null)
+        .put("grupo", e.grupoDe(a.id)?.nome ?: JSONObject.NULL)
+        .put("barradoPeloGrupo", barreira != null && barreira.alvo != a.id)
+    }
+    val grupos = e.grupos.map { g ->
+      regra(g.id).put("nome", g.nome).put("fixo", false).put("membros", JSONArray(g.membros))
+        .put("semana", JSONArray(semana.map { d -> g.membros.sumOf { d[it] ?: 0 } }))
+        .put("barrado", Regras.motivo(e, g.id, Regras.usoDe(e, g.id, hoje.porApp), dia, minuto, agora) != null)
+        .put("grupo", JSONObject.NULL).put("barradoPeloGrupo", false)
     }
     return JSONObject()
       .put("apps", JSONArray(linhas))
+      .put("grupos", JSONArray(grupos))
       .put("blocos", JSONArray(blocos.map { it / MINUTO.toDouble() }))
       .put("blocoAgora", minuto / 15)
       .put("tentativas", JSONArray(e.tentativas.filter { it.quando >= inicio }.map { blocoDe(it, inicio) }))
@@ -213,7 +236,7 @@ class Nucleo private constructor(private val contexto: Context) {
       hoje.blocos[a.id]?.forEachIndexed { i, ms -> blocos[i] += ms / MINUTO.toFloat() }
       val ms = hoje.porApp[a.id] ?: 0
       if (ms < MINUTO / 2) null
-      else AppUsado(a.id, a.nome, ms / MINUTO.toFloat(), !a.fixo && Regras.motivo(e, a.id, ms, dia, minuto, agora) != null)
+      else AppUsado(a.id, a.nome, ms / MINUTO.toFloat(), !a.fixo && Regras.barreira(e, a.id, hoje.porApp, dia, minuto, agora) != null)
     }
     val minutos = Math.round(blocos.sum())
     return Resumo(

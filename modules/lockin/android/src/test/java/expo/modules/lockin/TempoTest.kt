@@ -77,7 +77,9 @@ class TempoTest {
 
   @Test fun `textos da tela de bloqueio`() {
     val h = Horario(22 * 60, 7 * 60 + 30, setOf(1))
-    assertEquals("X está bloqueado das 22h às 7h30. Você tentou abrir 1 vez hoje.", Textos.bloqueio("X", Motivo.NoHorario(h), 30, 1, 0))
-    assertEquals("Você já usou os 1h05 de X de hoje. Você tentou abrir 2 vezes hoje.", Textos.bloqueio("X", Motivo.Limite, 65, 2, 0))
+    assertEquals("X está bloqueado das 22h às 7h30. Você tentou abrir 1 vez hoje.", Textos.bloqueio("X", null, Motivo.NoHorario(h), 30, 1, 0))
+    assertEquals("Você já usou os 1h05 de X de hoje. Você tentou abrir 2 vezes hoje.", Textos.bloqueio("X", null, Motivo.Limite, 65, 2, 0))
+    assertTrue(Textos.bloqueio("Vídeos", "Redes", Motivo.Limite, 45, 0, 0).startsWith("Você já usou os 45 min de Redes de hoje."))
+    assertTrue(Textos.bloqueio("Vídeos", "Redes", Motivo.Bloqueado, 45, 0, 0).startsWith("Vídeos está bloqueado pelo grupo Redes."))
   }
 }

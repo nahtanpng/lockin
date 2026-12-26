@@ -37,6 +37,10 @@ class LockinModule : Module() {
 
     Function("mudar") { app: String, mudanca: String -> nucleo.mudar(app, Json.mudanca(JSONObject(mudanca))).name }
     Function("afrouxa") { app: String, mudanca: String -> nucleo.afrouxa(app, Json.mudanca(JSONObject(mudanca))) }
+    Function("criarGrupo") { nome: String, membros: List<String>, mudanca: String ->
+      nucleo.criarGrupo(nome, membros.toSet(), Json.mudanca(JSONObject(mudanca)))
+    }
+    Function("renomearGrupo") { id: String, nome: String -> nucleo.renomearGrupo(id, nome).name }
     Function("desligarProtecao") { nucleo.desligarProtecao().name }
     Function("ligarProtecao") { nucleo.ligarProtecao().name }
     Function("cancelar") { nucleo.cancelar().name }

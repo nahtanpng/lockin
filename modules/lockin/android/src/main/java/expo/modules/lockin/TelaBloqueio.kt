@@ -40,10 +40,10 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
   val visivel get() = raiz != null
 
   /** `aoAparecer` roda depois do primeiro quadro desenhado, para o app barrado nunca ficar à mostra. */
-  fun mostrar(app: String, motivo: Motivo, previa: Boolean = false, aoAparecer: () -> Unit = {}) {
+  fun mostrar(app: String, barreira: Barreira, previa: Boolean = false, aoAparecer: () -> Unit = {}) {
     if (visivel) return
     this.previa = previa
-    val v = montar(app, motivo)
+    val v = montar(app, barreira)
     v.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
         v.viewTreeObserver.removeOnPreDrawListener(this)
@@ -81,13 +81,15 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
     }, 400)
   }
 
-  private fun pedir(app: String, motivo: Motivo) {
-    val r = nucleo.estado().regraDe(app)
+  private fun pedir(barreira: Barreira) {
+    val (alvo, motivo) = barreira
+    val r = nucleo.estado().regraDe(alvo)
     val resultado = when (motivo) {
       Motivo.Foco -> nucleo.encerrarFoco()
-      Motivo.Limite -> nucleo.mudar(app, Mudanca(regra = Regra.LIMITE, lim = r.lim + 15))
-      Motivo.Bloqueado -> nucleo.mudar(app, Mudanca(regra = Regra.LIVRE))
-      is Motivo.NoHorario -> nucleo.mudar(app, Mudanca(horarios = r.horarios - motivo.horario), daTela = true)
+      // No limite máximo não há mais 15 minutos para dar.
+      Motivo.Limite -> nucleo.mudar(alvo, if (r.lim < 240) Mudanca(regra = Regra.LIMITE, lim = r.lim + 15) else Mudanca(regra = Regra.LIVRE))
+      Motivo.Bloqueado -> nucleo.mudar(alvo, Mudanca(regra = Regra.LIVRE))
+      is Motivo.NoHorario -> nucleo.mudar(alvo, Mudanca(horarios = r.horarios - motivo.horario), daTela = true)
     }
     esconder()
     val destino = if (resultado == Resultado.OCUPADA) "lockin://espera?ocupada=1" else "lockin://espera"
@@ -95,7 +97,8 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
   }
 
   @SuppressLint("ViewConstructor")
-  private fun montar(app: String, motivo: Motivo): View {
+  private fun montar(app: String, barreira: Barreira): View {
+    val (alvo, motivo) = barreira
     val e = nucleo.estado()
     val cores = Visual.cores(e.tema)
     val tela = servico.resources.displayMetrics
@@ -125,8 +128,7 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
 
     val focoMs = e.focoFim?.let { it - nucleo.agora() } ?: 0
     val focoMin = ((focoMs + MINUTO - 1) / MINUTO).toInt()
-    val alvo = if (motivo == Motivo.Foco) ALVO_FOCO else app
-    val causa = Textos.bloqueio(nucleo.apps.nome(app), motivo, e.regraDe(app).lim, nucleo.tentativasDeHoje(app), focoMin)
+    val causa = Textos.bloqueio(nucleo.apps.nome(app), e.grupo(alvo)?.nome, motivo, e.regraDe(alvo).lim, nucleo.tentativasDeHoje(app), focoMin)
     val frase = Frases.doBloqueio(nucleo.dadosDaFrase(app), anterior = ultimaFrase).also { ultimaFrase = it }
 
     val coluna = LinearLayout(servico).apply {
@@ -150,7 +152,7 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
       val pendente = e.espera?.id == alvo
       // Perto do fim do timer, esperar 30 minutos demoraria mais do que terminar.
       if (motivo != Motivo.Foco || focoMs > DURACAO_ESPERA || pendente) {
-        addView(botao(if (pendente) "Ver espera" else "Pedir liberação (30 min de espera)", 52, cheio = false) { pedir(app, motivo) },
+        addView(botao(if (pendente) "Ver espera" else "Pedir liberação (30 min de espera)", 52, cheio = false) { pedir(barreira) },
           LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(8) })
       }
     }

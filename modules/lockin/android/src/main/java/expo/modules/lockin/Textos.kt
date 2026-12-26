@@ -36,11 +36,13 @@ object Textos {
 
   fun faixa(h: Horario) = "${hora(h.de)} às ${hora(h.ate)}"
 
-  fun bloqueio(nome: String, motivo: Motivo, lim: Int, tentativas: Int, focoMin: Int): String {
+  /** `grupo`: nome do grupo, quando é a regra dele que barra. */
+  fun bloqueio(nome: String, grupo: String?, motivo: Motivo, lim: Int, tentativas: Int, focoMin: Int): String {
+    val por = if (grupo == null) "" else " pelo grupo $grupo"
     val causa = when (motivo) {
-      is Motivo.NoHorario -> "$nome está bloqueado das ${faixa(motivo.horario)}."
-      Motivo.Limite -> "Você já usou os ${dur(lim)} de $nome de hoje."
-      Motivo.Bloqueado -> "$nome está bloqueado."
+      is Motivo.NoHorario -> "$nome está bloqueado$por das ${faixa(motivo.horario)}."
+      Motivo.Limite -> "Você já usou os ${dur(lim)} de ${grupo ?: nome} de hoje."
+      Motivo.Bloqueado -> "$nome está bloqueado$por."
       Motivo.Foco -> "O timer está ligado por mais ${dur(focoMin)}."
     }
     val vezes = if (tentativas == 0) "" else " Você tentou abrir $tentativas ${if (tentativas > 1) "vezes" else "vez"} hoje."
