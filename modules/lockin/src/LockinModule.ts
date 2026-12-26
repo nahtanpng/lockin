@@ -41,6 +41,8 @@ export type Painel = {
   blocos: number[];
   blocoAgora: number;
   tentativas: number[];
+  /** Dias seguidos dentro da meta, sem contar hoje. */
+  sequencia: number;
   espera: Espera | null;
   focoMs: number | null;
   pausaMs: number | null;

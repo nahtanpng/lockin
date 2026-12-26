@@ -22,9 +22,13 @@ class Loja(contexto: Context) {
   fun salvarPonto(ponto: Relogio.Ponto) =
     prefs.edit().putString("relogio", Json.ponto(ponto).toString()).apply()
 
-  fun lerHistorico(): MutableMap<String, Map<String, Int>> {
+  fun lerDias(): Map<String, Dia> = prefs.getString("dias", null)?.let { Json.dias(JSONObject(it)) } ?: emptyMap()
+
+  fun salvarDias(dias: Map<String, Dia>) = prefs.edit().putString("dias", Json.dias(dias).toString()).apply()
+
+  fun lerHistorico(): Map<String, Map<String, Int>> {
     val o = JSONObject(prefs.getString("historico", "{}")!!)
-    return o.keys().asSequence().associateWithTo(mutableMapOf()) { dia ->
+    return o.keys().asSequence().associateWith { dia ->
       val apps = o.getJSONObject(dia)
       apps.keys().asSequence().associateWith { apps.getInt(it) }
     }

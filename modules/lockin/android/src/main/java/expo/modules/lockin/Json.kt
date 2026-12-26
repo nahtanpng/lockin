@@ -67,6 +67,14 @@ object Json {
     )
   }
 
+  fun dias(d: Map<String, Dia>) = JSONObject(d.mapValues { (_, v) ->
+    JSONObject().put("total", v.total).put("meta", v.meta).put("tentativas", v.tentativas)
+  })
+
+  fun dias(o: JSONObject): Map<String, Dia> = o.keys().asSequence().associateWith { dia ->
+    o.getJSONObject(dia).let { Dia(it.getInt("total"), it.getInt("meta"), it.getInt("tentativas")) }
+  }
+
   fun ponto(p: Relogio.Ponto) = JSONObject().put("base", p.base).put("ref", p.ref)
     .put("inicializacao", p.inicializacao).put("fator", p.fator)
 

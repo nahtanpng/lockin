@@ -62,7 +62,7 @@ data class Estado(
   val tema: String = "escuro",
   /** Já passou pela configuração da primeira abertura. */
   val configurado: Boolean = false,
-  /** Hora do aparelho (epoch), só do dia corrente. */
+  /** Hora do aparelho (epoch), só dos últimos dias: os encerrados viram [Dia]. */
   val tentativas: List<Tentativa> = emptyList(),
 ) {
   fun regraDe(app: String) = apps[app] ?: RegraApp()

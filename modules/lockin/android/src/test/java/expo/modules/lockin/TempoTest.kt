@@ -6,6 +6,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TempoTest {
+  @Test fun `sequencia conta de ontem para tras e zera ao passar da meta`() {
+    val bom = Dia(100, 120, 0)
+    val ruim = Dia(200, 120, 3)
+    assertEquals(2, Dias.sequencia(listOf(bom, bom, ruim, bom), 50, 120))
+    assertEquals(0, Dias.sequencia(listOf(bom, bom), 121, 120))
+    assertEquals(2, Dias.sequencia(listOf(bom, bom, null, bom), 120, 120))
+    assertEquals(0, Dias.sequencia(emptyList(), 0, 120))
+    // Cada dia usa a meta que valia nele: aumentar a de hoje não conserta o passado.
+    assertEquals(0, Dias.sequencia(listOf(ruim), 50, 600))
+    assertEquals(1, Dias.sequencia(listOf(Dia(0, 120, 0)), 0, 120))
+  }
+
+  @Test fun `dias sobrevivem ao JSON`() {
+    val dias = mapOf("2026-12-25" to Dia(100, 120, 2), "2026-12-26" to Dia(0, 240, 0))
+    assertEquals(dias, Json.dias(org.json.JSONObject(Json.dias(dias).toString())))
+  }
+
   @Test fun `relogio continua do ponto salvo apos reiniciar`() {
     var ligado = 1_000L
     val r = Relogio({ ligado }, 1, null)

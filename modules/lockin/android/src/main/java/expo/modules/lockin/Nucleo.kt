@@ -22,6 +22,7 @@ class Nucleo private constructor(private val contexto: Context) {
   )
   private var estado = loja.lerEstado()
   private val principal = Handler(Looper.getMainLooper())
+  private var dias = loja.lerDias()
   private val ouvintes = CopyOnWriteArraySet<Ouvinte>()
 
   val apps = Apps(contexto)
@@ -105,8 +106,8 @@ class Nucleo private constructor(private val contexto: Context) {
     estado().let { e -> e.protecao && e.regraDe(app).let { Regras.afrouxa(it, m.em(it)) } }
 
   fun registrarTentativa(app: String) = aplicar { e, _ ->
-    val doDia = e.tentativas.filter { it.quando >= Uso.inicioDoDia(0) }
-    Regras.Saida(e.copy(tentativas = doDia + Tentativa(app, System.currentTimeMillis())), Resultado.APLICADA)
+    val recentes = e.tentativas.filter { it.quando >= Uso.inicioDoDia(Uso.DIAS_DO_ANDROID) }
+    Regras.Saida(e.copy(tentativas = recentes + Tentativa(app, System.currentTimeMillis())), Resultado.APLICADA)
   }
 
   fun tentativasDeHoje(app: String) = estado().tentativas.count { it.app == app && it.quando >= Uso.inicioDoDia(0) }
@@ -129,6 +130,32 @@ class Nucleo private constructor(private val contexto: Context) {
     if (!depuracao) return
     relogio.acelerar(fator)
     gravar(estado)
+  }
+
+  /**
+   * Registra os dias que terminaram, com a meta atual. O app lê o painel antes de deixar mudar a meta,
+   * então um dia é sempre fechado com a meta que valia nele.
+   */
+  @Synchronized
+  private fun fecharDias(e: Estado, lista: List<App>): Map<String, Dia> {
+    val historico = uso.historico()
+    val faltam = (1..Uso.DIAS_DO_ANDROID).filter { Uso.chaveDoDia(it) in historico && Uso.chaveDoDia(it) !in dias }
+    if (!e.configurado || faltam.isEmpty()) return dias
+    val ids = lista.map { it.id }.toSet()
+    val limite = Uso.chaveDoDia(DIAS_GUARDADOS)
+    dias = dias.filterKeys { it >= limite } + faltam.associate { atras ->
+      val chave = Uso.chaveDoDia(atras)
+      val periodo = Uso.inicioDoDia(atras) until Uso.inicioDoDia(atras - 1)
+      chave to Dia(historico.getValue(chave).filterKeys { it in ids }.values.sum(), e.meta, e.tentativas.count { it.quando in periodo })
+    }
+    loja.salvarDias(dias)
+    return dias
+  }
+
+  private fun sequencia(e: Estado, lista: List<App>, minutosHoje: Int): Int {
+    uso.historico() // a leitura demorada, só no primeiro uso do dia, fica fora da trava
+    val fechados = fecharDias(e, lista)
+    return Dias.sequencia((1..DIAS_GUARDADOS).map { fechados[Uso.chaveDoDia(it)] }, minutosHoje, e.meta)
   }
 
   /** Tudo o que as telas mostram, numa leitura só. */
@@ -160,6 +187,7 @@ class Nucleo private constructor(private val contexto: Context) {
       .put("blocos", JSONArray(blocos.map { it / MINUTO.toDouble() }))
       .put("blocoAgora", minuto / 15)
       .put("tentativas", JSONArray(e.tentativas.filter { it.quando >= inicio }.map { blocoDe(it, inicio) }))
+      .put("sequencia", sequencia(e, lista, Math.round(blocos.sum() / MINUTO.toDouble()).toInt()))
       .put("espera", e.espera?.let {
         JSONObject().put("id", it.id).put("nome", it.nome).put("para", Json.mudanca(it.para)).put("daTela", it.daTela)
           .put("passouMs", agora - it.inicio).put("podeQuinze", Regras.podeQuinze(it))

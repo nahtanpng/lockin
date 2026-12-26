@@ -11,6 +11,7 @@ import java.util.Calendar
 class Uso(private val contexto: Context, private val loja: Loja) {
   private val gerente = contexto.getSystemService(UsageStatsManager::class.java)
   private var cache: Pair<Long, Sessoes.Uso>? = null
+  private var historico: Map<String, Map<String, Int>>? = null
 
   fun permitido(): Boolean {
     val ops = contexto.getSystemService(AppOpsManager::class.java)
@@ -26,23 +27,25 @@ class Uso(private val contexto: Context, private val loja: Loja) {
     return entre(inicioDoDia(0), agora).also { cache = agora to it }
   }
 
-  /** Minutos por app nos 6 dias anteriores, do mais antigo para ontem. */
+  /** Minutos por app em cada dia encerrado, por [chaveDoDia]. Completa o que falta enquanto o Android ainda tem os eventos. */
   @Synchronized
-  fun semana(): List<Map<String, Int>> {
-    if (!permitido()) return List(6) { emptyMap() }
-    val guardado = loja.lerHistorico()
-    val chaves = (6 downTo 1).map { atras -> atras to chaveDoDia(atras) }
-    val faltam = chaves.filter { it.second !in guardado }
-    if (faltam.isNotEmpty()) {
-      for ((atras, chave) in faltam) {
-        guardado[chave] = entre(inicioDoDia(atras), inicioDoDia(atras - 1)).porApp
-          .mapValues { Math.round(it.value / MINUTO.toDouble()).toInt() }.filterValues { it > 0 }
-      }
-      guardado.keys.retainAll(chaves.map { it.second }.toSet())
-      loja.salvarHistorico(guardado)
+  fun historico(): Map<String, Map<String, Int>> {
+    val atual = historico ?: loja.lerHistorico().also { historico = it }
+    if (!permitido()) return atual
+    val faltam = (DIAS_DO_ANDROID downTo 1).filter { chaveDoDia(it) !in atual }
+    if (faltam.isEmpty()) return atual
+    val limite = chaveDoDia(DIAS_GUARDADOS)
+    val novo = atual.filterKeys { it >= limite } + faltam.associate { atras ->
+      chaveDoDia(atras) to entre(inicioDoDia(atras), inicioDoDia(atras - 1)).porApp
+        .mapValues { Math.round(it.value / MINUTO.toDouble()).toInt() }.filterValues { it > 0 }
     }
-    return chaves.map { guardado.getValue(it.second) }
+    loja.salvarHistorico(novo)
+    historico = novo
+    return novo
   }
+
+  /** Minutos por app nos 6 dias anteriores, do mais antigo para ontem. */
+  fun semana(): List<Map<String, Int>> = historico().let { h -> (6 downTo 1).map { h[chaveDoDia(it)] ?: emptyMap() } }
 
   private fun entre(inicio: Long, fim: Long): Sessoes.Uso {
     if (!permitido()) return Sessoes.Uso(emptyMap(), emptyMap())
@@ -72,13 +75,18 @@ class Uso(private val contexto: Context, private val loja: Loja) {
     private const val KEYGUARD_SHOWN = 17
     private const val DEVICE_SHUTDOWN = 26
 
+    /** O Android guarda os eventos por poucos dias. */
+    const val DIAS_DO_ANDROID = 6
+
     private fun dia(atras: Int): Calendar = Calendar.getInstance().apply {
       set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
       add(Calendar.DAY_OF_MONTH, -atras)
     }
 
     fun inicioDoDia(atras: Int): Long = dia(atras).timeInMillis
-    private fun chaveDoDia(atras: Int): String =
+
+    /** "2026-12-26": em ordem alfabética, fica em ordem de data. */
+    fun chaveDoDia(atras: Int): String =
       dia(atras).let { "%04d-%02d-%02d".format(it[Calendar.YEAR], it[Calendar.MONTH] + 1, it[Calendar.DAY_OF_MONTH]) }
 
     /** Dia da semana (0 = domingo) e minuto do dia. */
