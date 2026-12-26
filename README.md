@@ -30,6 +30,17 @@ Na primeira vez o script cria a chave de assinatura em `~/.local/share/lockin-ch
 
 As versões de desenvolvimento e de release têm assinaturas diferentes. Para trocar uma pela outra é preciso desinstalar.
 
+Para atualizar o app instalado sem perder as regras, aumente `version` e `versionCode` no `app.json` e instale o APK por cima.
+
+## Widgets
+
+- **Hoje** (2×2): o mostrador do dia, o total e a meta.
+- **Tempo por app** (4×2): o mostrador e os apps mais usados.
+
+Os dois podem ser redimensionados e seguem o tema escolhido em Ajustes. Eles se atualizam quando você volta para a tela inicial e, no mínimo, a cada 30 minutos.
+
+O desenho fica em `DesenhoWidget.kt`. `npm run test:nativo` desenha todos os tamanhos em `modules/lockin/android/build/widgets`, sem precisar de celular, e `npm run previas` atualiza as imagens do seletor de widgets.
+
 ## Verificar
 
 ```bash

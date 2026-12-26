@@ -6,6 +6,7 @@ App Android (só Android, APK pessoal) que bloqueia apps e exige 30 minutos de e
 - `Regras.kt`, `Relogio.kt` e `Sessoes.kt` são puros e testados com JUnit. Regra nova entra ali, com teste.
 - Todo afrouxamento passa pela espera. Um caminho novo que libere algo na hora é um defeito.
 - Janelas flutuantes de outros apps também geram eventos de acessibilidade. Só uma Activity conta como "app em uso" (`Apps.temTela`).
+- Widgets são imagens desenhadas em `DesenhoWidget.kt`. Mudou o mostrador em `src/app/(tabs)/index.tsx`? Mude lá também e rode `npm run previas`.
 - Ao testar por adb, não use `am force-stop app.lockin`: desliga o serviço de acessibilidade.
 - Commits em Conventional Commits.
 
