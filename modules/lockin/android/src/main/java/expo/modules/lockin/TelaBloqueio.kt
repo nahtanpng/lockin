@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.Build
@@ -38,8 +37,6 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
   var previa = false
     private set
   val visivel get() = raiz != null
-
-  private class Cores(val fundo: Int, val texto: Int, val noBotao: Int, val barra: Int)
 
   /** `aoAparecer` roda depois do primeiro quadro desenhado, para o app barrado nunca ficar à mostra. */
   fun mostrar(app: String, motivo: Motivo, previa: Boolean = false, aoAparecer: () -> Unit = {}) {
@@ -99,7 +96,7 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
   @SuppressLint("ViewConstructor")
   private fun montar(app: String, motivo: Motivo): View {
     val e = nucleo.estado()
-    val cores = if (e.tema == "claro") Cores(OFF_WHITE, PRETO, OFF_WHITE, PRUSSIA) else Cores(PRETO, OFF_WHITE, PRETO, PRUSSIA_CLARO)
+    val cores = Visual.cores(e.tema)
     val tela = servico.resources.displayMetrics
     val dp = tela.density
     // O desenho foi feito para 390 de largura; aparelhos mais estreitos encolhem na mesma proporção.
@@ -111,12 +108,12 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
       text = conteudo
       setTextColor(cor)
       setTextSize(TypedValue.COMPLEX_UNIT_PX, tamanho.toFloat() * u)
-      typeface = fonte(servico, fonte)
+      typeface = Visual.fonte(servico, fonte)
       includeFontPadding = false
     }
 
     fun botao(rotulo: String, altura: Int, cheio: Boolean, acao: () -> Unit) =
-      texto(rotulo, if (cheio) 17 else 16, if (cheio) "Archivo-Bold" else "Archivo-SemiBold", if (cheio) cores.noBotao else cores.texto).apply {
+      texto(rotulo, if (cheio) 17 else 16, if (cheio) "Archivo-Bold" else "Archivo-SemiBold", if (cheio) cores.fundo else cores.texto).apply {
         gravity = Gravity.CENTER
         minHeight = px(altura)
         isClickable = true
@@ -132,10 +129,10 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
 
     val coluna = LinearLayout(servico).apply {
       orientation = LinearLayout.VERTICAL
-      addView(Desenho(servico, LOGO_LARGURA, LOGO_ALTURA, listOf(LOGO_LETRAS to cores.texto, LOGO_EXCLAMACAO to cores.barra)),
+      addView(Desenho(servico, LOGO_LARGURA, LOGO_ALTURA, listOf(LOGO_LETRAS to cores.texto, LOGO_EXCLAMACAO to cores.acento)),
         LinearLayout.LayoutParams(px(80), px(28)).apply { bottomMargin = px(20) })
       val barras = (0 until 30).joinToString("") { i -> "M%.2f 0h7v200h-7z".format(java.util.Locale.US, 0.5 + i * 11.52) }
-      addView(Desenho(servico, 342f, 200f, listOf(barras to cores.barra), esticar = true),
+      addView(Desenho(servico, 342f, 200f, listOf(barras to cores.acento), esticar = true),
         LinearLayout.LayoutParams(MATCH_PARENT, px(if (baixa) 110 else 200)))
       addView(texto("Agora\nnão.", 128, "ArchivoExtraCondensed-Bold").apply {
         letterSpacing = -0.02f
@@ -189,15 +186,6 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
   }
 
   private companion object {
-    const val PRETO = 0xFF0B0B0B.toInt()
-    const val OFF_WHITE = 0xFFF4F1EA.toInt()
-    const val PRUSSIA = 0xFF003153.toInt()
-    const val PRUSSIA_CLARO = 0xFF4890C2.toInt()
-
-    val fontes = HashMap<String, Typeface>()
-    fun fonte(c: Context, nome: String): Typeface =
-      fontes.getOrPut(nome) { Typeface.createFromAsset(c.assets, "fonts/$nome.ttf") }
-
     const val LOGO_LARGURA = 2104f
     const val LOGO_ALTURA = 736f
     const val LOGO_EXCLAMACAO = "M1604 0h115V561h-115zM1604 609h115V724h-115z"
