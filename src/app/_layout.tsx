@@ -33,12 +33,12 @@ export default function Raiz() {
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
           <Stack.Protected guard={painel.configurado}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="espera" />
+            <Stack.Screen name="permissoes" />
           </Stack.Protected>
           <Stack.Protected guard={!painel.configurado}>
             <Stack.Screen name="inicio" />
           </Stack.Protected>
-          <Stack.Screen name="espera" />
-          <Stack.Screen name="permissoes" />
         </Stack>
         <Aviso />
         <StatusBar style={claro ? 'dark' : 'light'} />
