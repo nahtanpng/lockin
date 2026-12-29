@@ -5,7 +5,7 @@ import { Botao, Tela, Texto, Titulo, Toque, useCores } from '@/components/base';
 import { Mostrador, useLadoMostrador } from '@/components/Mostrador';
 import { minutosAcima, rel } from '@/lib/formato';
 import { minutoDoToque, pinos } from '@/lib/geometria';
-import { concluir, Lockin, usePainel, usePassou } from '@/lib/useLockin';
+import { concluir, faltaPermissao, Lockin, usePainel, usePassou } from '@/lib/useLockin';
 
 export default function Timer() {
   const p = usePainel();
@@ -73,10 +73,10 @@ export default function Timer() {
               );
             })}
           </View>
-          <Botao texto={`Começar ${min} min`} alto={60} disabled={!p.permissoes.acessibilidade} onPress={() => concluir(Lockin.comecarFoco(min))} />
-          {p.permissoes.acessibilidade ? null : (
-            <Texto tam={15} cor="mut" className="text-center">O timer precisa da permissão de acessibilidade para bloquear.</Texto>
-          )}
+          <Botao texto={`Começar ${min} min`} alto={60} disabled={faltaPermissao(p)} onPress={() => concluir(Lockin.comecarFoco(min))} />
+          {faltaPermissao(p) ? (
+            <Texto tam={15} cor="mut" className="text-center">O timer precisa das permissões de sobreposição e de acesso ao uso para bloquear.</Texto>
+          ) : null}
         </>
       )}
     </Tela>

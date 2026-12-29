@@ -1,6 +1,7 @@
 package expo.modules.lockin
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -48,6 +49,7 @@ object Alarmes {
 /** Também recebe a inicialização do aparelho, quando os alarmes antigos se perdem. */
 class AlarmeReceiver : BroadcastReceiver() {
   override fun onReceive(c: Context, i: Intent) {
+    BloqueioService.ligar(c)
     if (i.action != Alarmes.RESUMO) return Nucleo.de(c).retomar()
     val fim = goAsync()
     thread { try { Nucleo.de(c).avisarResumo() } finally { fim.finish() } }
@@ -57,6 +59,8 @@ class AlarmeReceiver : BroadcastReceiver() {
 object Avisos {
   private const val CANAL = "contagens"
   private const val RESUMO = "resumo"
+  private const val ATIVO = "ativo"
+  const val ID_ATIVO = 5
 
   fun doEvento(c: Context, e: Evento) = when (e) {
     Evento.EsperaPronta -> mostrar(c, 1, "Os 30 minutos passaram", "Se a vontade também passou, é só manter como está.", "lockin://espera")
@@ -70,6 +74,18 @@ object Avisos {
 
   fun semana(c: Context, s: Semana) =
     mostrar(c, 4, "Sua semana: ${Textos.dur(s.total)} de tela", Textos.semana(s), "lockin://semana", RESUMO)
+
+  /** O Android exige um aviso fixo para o bloqueio seguir rodando com o app fechado. */
+  fun ativo(c: Context): Notification {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      NotificationManagerCompat.from(c).createNotificationChannel(
+        NotificationChannel(ATIVO, "Bloqueio ligado", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+    }
+    val abrir = PendingIntent.getActivity(c, ID_ATIVO, abrirApp(c, "lockin://"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    return NotificationCompat.Builder(c, ATIVO).setSmallIcon(R.drawable.lockin_aviso).setColor(0xFF003153.toInt())
+      .setContentTitle("Lock!n de olho nos apps").setContentIntent(abrir).setOngoing(true).setSilent(true)
+      .setPriority(NotificationCompat.PRIORITY_LOW).build()
+  }
 
   private fun mostrar(c: Context, id: Int, titulo: String, texto: String, destino: String, canal: String = CANAL) {
     val avisos = NotificationManagerCompat.from(c)

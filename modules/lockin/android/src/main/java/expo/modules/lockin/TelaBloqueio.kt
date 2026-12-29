@@ -1,7 +1,7 @@
 package expo.modules.lockin
 
-import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.app.Service
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -28,7 +28,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /** A tela "Agora não.", desenhada por cima do app barrado. Nativa para aparecer sem esperar o React. */
-class TelaBloqueio(private val servico: AccessibilityService, private val nucleo: Nucleo) {
+class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
   private val janelas = servico.getSystemService(WindowManager::class.java)
   private val audio = servico.getSystemService(AudioManager::class.java)
   private val principal = Handler(Looper.getMainLooper())
@@ -52,7 +52,7 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
       }
     })
     janelas.addView(v, WindowManager.LayoutParams(
-      MATCH_PARENT, MATCH_PARENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+      MATCH_PARENT, MATCH_PARENT, TIPO,
       WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
       PixelFormat.OPAQUE,
     ).apply {
@@ -72,7 +72,7 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
     principal.removeCallbacksAndMessages(null)
   }
 
-  /** Esta camada cobre até o aviso de chamada recebida; por isso ela sai quando o telefone toca. */
+  /** Esta camada cobre a tela de chamada recebida; por isso ela sai quando o telefone toca. */
   private fun vigiarChamada(inicial: Int) {
     principal.postDelayed({
       val modo = audio.mode
@@ -91,9 +91,9 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
       Motivo.Bloqueado -> nucleo.mudar(alvo, Mudanca(regra = Regra.LIVRE))
       is Motivo.NoHorario -> nucleo.mudar(alvo, Mudanca(horarios = r.horarios - motivo.horario), daTela = true)
     }
-    esconder()
     val destino = if (resultado == Resultado.OCUPADA) "lockin://espera?ocupada=1" else "lockin://espera"
     servico.startActivity(Avisos.abrirApp(servico, destino))
+    esconder()
   }
 
   @SuppressLint("ViewConstructor")
@@ -192,6 +192,9 @@ class TelaBloqueio(private val servico: AccessibilityService, private val nucleo
   }
 
   private companion object {
+    @Suppress("DEPRECATION")
+    val TIPO = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+      else WindowManager.LayoutParams.TYPE_PHONE
     const val LOGO_LARGURA = 2104f
     const val LOGO_ALTURA = 736f
     const val LOGO_EXCLAMACAO = "M1604 0h115V561h-115zM1604 609h115V724h-115z"

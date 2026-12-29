@@ -3,8 +3,8 @@ import { atualizar, Lockin, usePainel, type Permissao } from '@/lib/useLockin';
 import { Texto, Toque } from './base';
 
 const LISTA: { id: Permissao; nome: string; texto: string }[] = [
-  { id: 'acessibilidade', nome: 'Acessibilidade', texto: 'Para perceber quando um app bloqueado abre. O Lock!n lê só o nome do app, nunca o que está na tela.' },
-  { id: 'uso', nome: 'Acesso ao uso', texto: 'Para medir quanto tempo cada app ficou aberto. Nada sai do seu celular.' },
+  { id: 'sobreposicao', nome: 'Sobrepor a outros apps', texto: 'Para mostrar a tela de bloqueio por cima do app bloqueado.' },
+  { id: 'uso', nome: 'Acesso ao uso', texto: 'Para perceber quando um app abre e medir o tempo de cada um. Nada sai do seu celular.' },
   { id: 'notificacoes', nome: 'Notificações', texto: 'Para avisar quando a espera acabar e antes do limite.' },
   { id: 'bateria', nome: 'Rodar em segundo plano', texto: 'Para o Android não encerrar o bloqueio para economizar bateria.' },
 ];
@@ -39,7 +39,7 @@ export function ListaPermissoes() {
           </View>
         ))}
       </View>
-      {permissoes.acessibilidade ? null : (
+      {permissoes.sobreposicao && permissoes.uso ? null : (
         <View className="gap-2 rounded-[20px] bg-sunk p-5">
           <Texto fonte="forte">O Android disse “configuração restrita”?</Texto>
           <Texto tam={15}>Abra os dados do app, toque nos três pontos no canto e em “Permitir configurações restritas”. Depois volte aqui.</Texto>

@@ -7,9 +7,9 @@ App Android (só Android, APK pessoal) que bloqueia apps e exige 30 minutos de e
 - Todo afrouxamento passa pela espera. Um caminho novo que libere algo na hora é um defeito.
 - Um grupo é um alvo como um app: a regra dele fica em `Estado.apps`, com o id do grupo. Use `Regras.barreira` para saber se um app está barrado; `Regras.motivo` olha um alvo só.
 - Campo novo em `Estado` é lido com `opt*` em `Json.kt`, para as regras já salvas no celular sobreviverem à atualização.
-- Janelas flutuantes de outros apps também geram eventos de acessibilidade. Só uma Activity conta como "app em uso" (`Apps.temTela`).
+- Não use serviço de acessibilidade: o Nubank se recusa a abrir com um ligado. O app da frente vem do acesso ao uso (`Uso.Vigia`), consultado a cada segundo com a tela acesa.
 - Widgets são imagens desenhadas em `DesenhoWidget.kt`. Mudou o mostrador em `src/app/(tabs)/index.tsx`? Mude lá também e rode `npm run previas`.
-- Ao testar por adb, não use `am force-stop app.lockin`: desliga o serviço de acessibilidade.
+- Ao testar por adb, não use `am force-stop app.lockin`: encerra o bloqueio até o app ser aberto de novo.
 - Commits em Conventional Commits.
 
 ---

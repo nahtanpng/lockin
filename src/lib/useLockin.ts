@@ -138,4 +138,4 @@ export function useSemana(atras: number): Semana | null {
   return lida?.atras === atras ? lida.semana : null;
 }
 
-export const faltaPermissao = (p: Painel) => !p.permissoes.acessibilidade || !p.permissoes.uso;
+export const faltaPermissao = (p: Painel) => !p.permissoes.sobreposicao || !p.permissoes.uso;
