@@ -31,7 +31,11 @@ class LockinModule : Module() {
     OnStartObserving("mudou") { nucleo.ouvir(ouvinte) }
     OnStopObserving("mudou") { nucleo.parar(ouvinte) }
 
-    AsyncFunction("painel") Coroutine { -> withContext(Dispatchers.IO) { nucleo.painel().toString() } }
+    AsyncFunction("painel") Coroutine { -> withContext(Dispatchers.IO) {
+      // Com o app aberto o Android sempre deixa ligar: é aqui que o bloqueio começa depois das permissões.
+      BloqueioService.ligar(contexto)
+      nucleo.painel().toString()
+    } }
 
     AsyncFunction("semana") Coroutine { atras: Int -> withContext(Dispatchers.IO) { nucleo.semanaJson(atras).toString() } }
 

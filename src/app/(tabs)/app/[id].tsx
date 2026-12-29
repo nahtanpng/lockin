@@ -39,7 +39,7 @@ export default function Detalhe() {
           ) : null}
           {/* A chave descarta o rascunho ao trocar de app. */}
           <EditorRegra key={app.id} alvo={app} />
-          {app.barrado && p.permissoes.acessibilidade ? (
+          {app.barrado && p.permissoes.sobreposicao ? (
             <Toque onPress={() => Lockin.previa(app.id)} className="min-h-11 justify-center">
               <Texto fonte="semi" tam={15} className="underline">Ver a tela de bloqueio</Texto>
             </Toque>

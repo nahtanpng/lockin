@@ -57,7 +57,7 @@ export type Espera = {
   podeQuinze: boolean;
 };
 
-export type Permissao = 'acessibilidade' | 'uso' | 'notificacoes' | 'bateria';
+export type Permissao = 'sobreposicao' | 'uso' | 'notificacoes' | 'bateria';
 
 export type Painel = {
   apps: AppMedido[];

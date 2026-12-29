@@ -1,6 +1,5 @@
 package expo.modules.lockin
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -12,7 +11,6 @@ import android.view.inputmethod.InputMethodManager
 import androidx.core.graphics.drawable.toBitmap
 import java.io.File
 import java.text.Collator
-import java.util.concurrent.ConcurrentHashMap
 
 data class App(val id: String, val nome: String, val fixo: Boolean)
 
@@ -20,7 +18,6 @@ data class App(val id: String, val nome: String, val fixo: Boolean)
 class Apps(private val contexto: Context) {
   private class Foto(val lista: List<App>, val livres: Set<String>, val livresNoFoco: Set<String>, val quando: Long)
 
-  private val telas = ConcurrentHashMap<String, Boolean>()
   @Volatile private var foto: Foto? = null
 
   private fun atual(): Foto {
@@ -49,11 +46,6 @@ class Apps(private val contexto: Context) {
   /** Sem ícone na gaveta (sistema, chamadas, permissões) ou essencial: nunca bloqueia. */
   fun podeBloquear(id: String) = atual().let { f -> id !in f.livres && f.lista.any { it.id == id } }
   fun podeBloquearNoFoco(id: String) = podeBloquear(id) && id !in atual().livresNoFoco
-
-  /** Se a classe é uma tela (Activity) do app, e não uma janela flutuante. */
-  fun temTela(id: String, classe: String): Boolean = telas.getOrPut("$id/$classe") {
-    runCatching { contexto.packageManager.getActivityInfo(ComponentName(id, classe), 0) }.isSuccess
-  }
 
   fun ehInicio(id: String) = id in atual().livres && id != contexto.packageName && !ehTeclado(id)
 

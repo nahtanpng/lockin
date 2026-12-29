@@ -50,8 +50,12 @@ class Uso(private val contexto: Context, private val loja: Loja) {
   private fun entre(inicio: Long, fim: Long): Sessoes.Uso {
     if (!permitido()) return Sessoes.Uso(emptyMap(), emptyMap())
     // Começa antes para pegar um app que já estava aberto na virada do dia.
-    val eventos: UsageEvents? = gerente.queryEvents(inicio - 3 * 60 * MINUTO, fim)
-    val registros = sequence {
+    return Sessoes.somar(registros(inicio - ANTES, fim), inicio, fim)
+  }
+
+  private fun registros(inicio: Long, fim: Long): Sequence<Sessoes.Registro> {
+    val eventos: UsageEvents? = gerente.queryEvents(inicio, fim)
+    return sequence {
       if (eventos == null) return@sequence
       val e = UsageEvents.Event()
       while (eventos.getNextEvent(e)) {
@@ -64,7 +68,22 @@ class Uso(private val contexto: Context, private val loja: Loja) {
         yield(Sessoes.Registro(tipo, e.packageName ?: "", e.className ?: "", e.timeStamp))
       }
     }
-    return Sessoes.somar(registros, inicio, fim)
+  }
+
+  /** Acompanha qual app está na frente. Só telas de verdade geram esses eventos; janelas flutuantes, não. */
+  inner class Vigia {
+    private var desde = 0L
+    private var frente: Sessoes.Registro? = null
+
+    fun olhar(): String? {
+      val agora = System.currentTimeMillis()
+      // Primeira leitura, ou a hora do aparelho voltou: procura de novo quem já estava aberto.
+      if (desde == 0L || desde > agora) desde = agora - ANTES
+      frente = Sessoes.frente(frente, registros(desde, agora + 1))
+      // A folga pega eventos que o Android registre com atraso.
+      desde = agora - 5_000
+      return frente?.app
+    }
   }
 
   companion object {
@@ -74,6 +93,9 @@ class Uso(private val contexto: Context, private val loja: Loja) {
     private const val SCREEN_NON_INTERACTIVE = 16
     private const val KEYGUARD_SHOWN = 17
     private const val DEVICE_SHUTDOWN = 26
+
+    /** Quanto olhar para trás para achar um app que já estava aberto. */
+    private const val ANTES = 3 * 60 * MINUTO
 
     /** O Android guarda os eventos por poucos dias. */
     const val DIAS_DO_ANDROID = 6

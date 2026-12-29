@@ -34,11 +34,11 @@ Usage data stays on the device. There is no account, server or analytics.
 Download the APK from the [latest release](https://github.com/nahtanpng/lockin/releases/latest) and open it on your phone. It needs Android 7.0 or newer and a 64-bit ARM (arm64) device, which covers most current phones.
 
 1. Allow your browser or file manager to install unknown apps when Android asks.
-2. Open Lock!n and grant the permissions it lists: accessibility, usage access, notifications and battery.
-3. If Android 13 or newer blocks the accessibility permission, open the app's system info screen, tap the menu and choose "Allow restricted settings".
+2. Open Lock!n and grant the permissions it lists: display over other apps, usage access, notifications and battery.
+3. If Android says a permission is a restricted setting, open the app's system info screen, tap the menu and choose "Allow restricted settings".
 
 > [!WARNING]
-> Do not use "Force stop" on Lock!n. Android turns its accessibility service off, and nothing is blocked until you turn it back on.
+> Do not use "Force stop" on Lock!n. It stops the blocking service, and nothing is blocked until you open Lock!n again.
 
 ## Build from source
 
@@ -79,7 +79,7 @@ Development builds have a button in Settings that speeds time up 60×, so the 30
 ## How it works
 
 - **Kotlin decides, React Native displays.** State and rules live in `modules/lockin`, because blocking has to work while the app is closed.
-- **Detection:** an accessibility service is told when the app in front changes. It reads package and window names, never the content of the screen.
+- **Detection:** a foreground service asks `UsageStatsManager` which app is in front, once per second while the screen is on. It does not use an accessibility service, because some banking apps refuse to open while one is on.
 - **Blocking:** a native screen covers the blocked app, which is then sent to the background.
 - **Measuring:** screen time comes from Android's `UsageStatsManager`.
 - **Waiting:** the countdown uses the device's internal clock, so changing the time does not shorten it.
@@ -88,7 +88,8 @@ Code, comments and interface text are in Portuguese.
 
 ## Known limitations
 
-- Uninstalling the app, clearing its data or turning off accessibility gets around the wait.
+- Uninstalling the app, clearing its data, stopping it from the system or removing its permissions gets around the wait.
+- A blocked app can show for about a second before the blocking screen covers it.
 - Picture-in-picture video is not blocked.
 - Changing the device's date resets the daily limits.
 - Android keeps only a few days of usage history, so longer comparisons start from the day you install the app.

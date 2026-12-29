@@ -10,6 +10,18 @@ object Sessoes {
 
   class Uso(val porApp: Map<String, Long>, val blocos: Map<String, LongArray>)
 
+  /**
+   * A última tela que abriu e ainda não fechou, a partir da que já estava na frente.
+   * Reler eventos já vistos dá o mesmo resultado, então as leituras podem se sobrepor.
+   */
+  fun frente(antes: Registro?, registros: Sequence<Registro>): Registro? = registros.fold(antes) { atual, r ->
+    when (r.tipo) {
+      Tipo.ABRIU -> r
+      Tipo.FECHOU -> atual?.takeUnless { it.app == r.app && it.tela == r.tela }
+      Tipo.TELA_APAGOU -> null
+    }
+  }
+
   /** Soma o tempo em primeiro plano entre `inicio` e `fim`. */
   fun somar(registros: Sequence<Registro>, inicio: Long, fim: Long): Uso {
     val porApp = HashMap<String, Long>()

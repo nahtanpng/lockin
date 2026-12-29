@@ -100,6 +100,22 @@ class TempoTest {
     assertEquals(2 * MINUTO, u.porApp["a"])
   }
 
+  @Test fun `app da frente e o ultimo que abriu e nao fechou`() {
+    fun frente(antes: Registro?, vararg r: Registro) = Sessoes.frente(antes, r.asSequence())
+    val a1 = Registro(ABRIU, "a", "1", 0)
+    val a2 = Registro(ABRIU, "a", "2", 5)
+    val b = Registro(ABRIU, "b", "1", 10)
+    val fechaA1 = Registro(FECHOU, "a", "1", 6)
+    assertEquals(a2, frente(null, a1, a2, fechaA1))
+    assertEquals(b, frente(a2, b, Registro(FECHOU, "a", "2", 11)))
+    assertNull(frente(a1, fechaA1))
+    assertNull(frente(a1, Registro(TELA_APAGOU, "", "", 7)))
+    assertEquals(a1, frente(a1))
+    // Leituras sobrepostas: reler o fim não muda nada.
+    assertEquals(a2, frente(frente(null, a1, a2, fechaA1), a2, fechaA1))
+    assertNull(frente(frente(a1, fechaA1), fechaA1))
+  }
+
   @Test fun `textos da tela de bloqueio`() {
     val h = Horario(22 * 60, 7 * 60 + 30, setOf(1))
     assertEquals("X está bloqueado das 22h às 7h30. Você tentou abrir 1 vez hoje.", Textos.bloqueio("X", null, Motivo.NoHorario(h), 30, 1, 0))
