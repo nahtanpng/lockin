@@ -60,6 +60,7 @@ object Avisos {
   private const val CANAL = "contagens"
   private const val RESUMO = "resumo"
   private const val ATIVO = "ativo"
+  private const val META = "meta"
   const val ID_ATIVO = 5
 
   fun doEvento(c: Context, e: Evento) = when (e) {
@@ -74,6 +75,9 @@ object Avisos {
 
   fun semana(c: Context, s: Semana) =
     mostrar(c, 4, "Sua semana: ${Textos.dur(s.total)} de tela", Textos.semana(s), "lockin://semana", RESUMO)
+
+  fun meta(c: Context, total: Int, meta: Int) =
+    mostrar(c, 6, Textos.lembrete(total, meta), Textos.totalDeHoje(total, meta), "lockin://", META)
 
   /** O Android exige um aviso fixo para o bloqueio seguir rodando com o app fechado. */
   fun ativo(c: Context): Notification {
@@ -91,8 +95,11 @@ object Avisos {
     val avisos = NotificationManagerCompat.from(c)
     if (!avisos.areNotificationsEnabled()) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      avisos.createNotificationChannel(if (canal == RESUMO) NotificationChannel(RESUMO, "Resumo da semana", NotificationManager.IMPORTANCE_DEFAULT)
-        else NotificationChannel(CANAL, "Contagens e limites", NotificationManager.IMPORTANCE_HIGH))
+      avisos.createNotificationChannel(when (canal) {
+        RESUMO -> NotificationChannel(RESUMO, "Resumo da semana", NotificationManager.IMPORTANCE_DEFAULT)
+        META -> NotificationChannel(META, "Meta do dia", NotificationManager.IMPORTANCE_HIGH)
+        else -> NotificationChannel(CANAL, "Contagens e limites", NotificationManager.IMPORTANCE_HIGH)
+      })
     }
     val abrir = PendingIntent.getActivity(c, id, abrirApp(c, destino), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val aviso = NotificationCompat.Builder(c, canal).setSmallIcon(R.drawable.lockin_aviso).setColor(0xFF003153.toInt())

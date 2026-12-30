@@ -44,6 +44,8 @@ object Json {
     e.focoFim?.let { put("focoFim", it) }
     e.pausaFim?.let { put("pausaFim", it) }
     put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("resumo", e.resumo).put("tema", e.tema).put("configurado", e.configurado)
+    put("avisoMeta", e.avisoMeta)
+    e.marcoVisto?.let { put("marcoVisto", JSONObject().put("dia", it.dia).put("meta", it.meta).put("marco", it.marco)) }
     put("tentativas", JSONArray(e.tentativas.map { JSONObject().put("app", it.app).put("quando", it.quando) }))
     put("grupos", JSONArray(e.grupos.map { JSONObject().put("id", it.id).put("nome", it.nome).put("membros", JSONArray(it.membros)) }))
   }
@@ -67,6 +69,9 @@ object Json {
       meta = o.getInt("meta"),
       aviso = o.getBoolean("aviso"),
       resumo = o.optBoolean("resumo", true),
+      // Não existiam na versão 1.3.
+      avisoMeta = o.optBoolean("avisoMeta", true),
+      marcoVisto = o.optJSONObject("marcoVisto")?.let { MarcoVisto(it.getString("dia"), it.getInt("meta"), it.getInt("marco")) },
       tema = o.getString("tema"),
       configurado = o.optBoolean("configurado"),
       tentativas = o.getJSONArray("tentativas").objetos().map { Tentativa(it.getString("app"), it.getLong("quando")) },

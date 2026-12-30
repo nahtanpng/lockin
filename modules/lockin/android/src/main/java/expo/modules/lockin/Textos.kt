@@ -19,6 +19,16 @@ object Textos {
   fun meta(total: Int, meta: Int) = if (total <= meta) "meta de ${dur(meta)}" else "${dur(total - meta)} além da meta"
   fun metaCurta(total: Int, meta: Int) = if (total <= meta) "meta ${dur(meta)}" else "+${dur(total - meta)}"
 
+  /** Título do lembrete da meta. Usa os minutos de agora, que podem já ter passado um pouco do marco. */
+  fun lembrete(total: Int, meta: Int): String {
+    val falta = meta - total
+    return if (falta > 0) "${if (falta == 1) "Falta" else "Faltam"} ${dur(falta)} para a meta de hoje"
+      else if (falta == 0) "Você chegou à meta de hoje"
+      else "${dur(-falta)} além da meta de hoje"
+  }
+
+  fun totalDeHoje(total: Int, meta: Int) = "${dur(total)} de tela hoje, ${meta(total, meta)}."
+
   /** Corpo da notificação de domingo. */
   fun semana(s: Semana): String {
     val meta = "${s.naMeta} de ${s.comRegistro} ${if (s.comRegistro == 1) "dia" else "dias"} na meta."
@@ -37,7 +47,7 @@ object Textos {
   /** O que o leitor de tela fala no lugar da imagem do widget. */
   fun widget(r: Resumo): String {
     if (!r.permitido) return SEM_ACESSO
-    val total = "${dur(r.minutos)} de tela hoje, ${meta(r.minutos, r.meta)}."
+    val total = totalDeHoje(r.minutos, r.meta)
     if (r.apps.isEmpty()) return total
     return total + r.apps.take(6).joinToString(", ", " ", ".") { "${it.nome} ${dur(Math.round(it.minutos))}" }
   }

@@ -94,12 +94,13 @@ class Nucleo private constructor(private val contexto: Context) {
   fun somarFoco() = aplicar(Regras::somarFoco)
   fun encerrarFoco() = aplicar(Regras::encerrarFoco)
 
-  fun ajustar(meta: Int?, aviso: Boolean?, tema: String?, resumo: Boolean?) = aplicar { e, _ ->
+  fun ajustar(meta: Int?, aviso: Boolean?, tema: String?, resumo: Boolean?, avisoMeta: Boolean?) = aplicar { e, _ ->
     Regras.Saida(
       e.copy(
         meta = (meta ?: e.meta).coerceIn(30, 720),
         aviso = aviso ?: e.aviso,
         resumo = resumo ?: e.resumo,
+        avisoMeta = avisoMeta ?: e.avisoMeta,
         tema = tema?.takeIf { it == "claro" || it == "escuro" } ?: e.tema,
       ),
       Resultado.APLICADA,
@@ -127,6 +128,12 @@ class Nucleo private constructor(private val contexto: Context) {
   }
 
   fun tentativasDeHoje(app: String? = null) = estado().tentativas.count { (app == null || it.app == app) && it.quando >= Uso.inicioDoDia(0) }
+
+  /** Tempo de tela de hoje, em ms: a mesma soma do painel. */
+  fun usoDeHoje(): Long = uso.hoje(1_000).porApp.let { porApp -> apps.lista().sumOf { porApp[it.id] ?: 0 } }
+
+  /** Guardado no disco para o lembrete não se repetir se o serviço reiniciar. */
+  fun registrarMarco(m: MarcoVisto) = aplicar { e, _ -> Regras.Saida(e.copy(marcoVisto = m), Resultado.APLICADA) }
 
   /** O que barra o app agora. O timer vale mesmo com a proteção desligada. */
   fun barreira(app: String, porApp: Map<String, Long>): Barreira? {
@@ -221,7 +228,7 @@ class Nucleo private constructor(private val contexto: Context) {
       } ?: JSONObject.NULL)
       .put("focoMs", e.focoFim?.let { it - agora } ?: JSONObject.NULL)
       .put("pausaMs", e.pausaFim?.let { it - agora } ?: JSONObject.NULL)
-      .put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("resumo", e.resumo).put("tema", e.tema).put("configurado", e.configurado)
+      .put("protecao", e.protecao).put("meta", e.meta).put("aviso", e.aviso).put("avisoMeta", e.avisoMeta).put("resumo", e.resumo).put("tema", e.tema).put("configurado", e.configurado)
       .put("fator", relogio.fator).put("depuracao", depuracao)
       .put("permissoes", Permissoes.todas(contexto, uso))
   }

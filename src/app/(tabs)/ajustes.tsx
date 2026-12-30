@@ -29,7 +29,7 @@ export default function Ajustes() {
     };
   }
   const ativa = p.protecao && !falta;
-  const meta = (m: number) => () => concluir(Lockin.ajustar(m, null, null, null));
+  const meta = (m: number) => () => concluir(Lockin.ajustar(m, null, null, null, null));
 
   return (
     <Tela espaco={20}>
@@ -45,18 +45,21 @@ export default function Ajustes() {
         <Linha nome="Meta por dia">
           <Passo valor={dur(p.meta)} tam={24} largura={76} lado={44} aria="meta em 30 minutos" menos={meta(p.meta - 30)} mais={meta(p.meta + 30)} />
         </Linha>
+        <Linha nome="Avisos da meta do dia">
+          <Chave nome="Avisos da meta do dia" ligada={p.avisoMeta} onMudar={(v) => concluir(Lockin.ajustar(null, null, null, null, v))} />
+        </Linha>
         <Linha nome="Avisar 5 min antes do limite">
-          <Chave nome="Avisar 5 minutos antes do limite" ligada={p.aviso} onMudar={(v) => concluir(Lockin.ajustar(null, v, null, null))} />
+          <Chave nome="Avisar 5 minutos antes do limite" ligada={p.aviso} onMudar={(v) => concluir(Lockin.ajustar(null, v, null, null, null))} />
         </Linha>
         <Linha nome="Resumo aos domingos, às 20h">
-          <Chave nome="Resumo da semana aos domingos" ligada={p.resumo} onMudar={(v) => concluir(Lockin.ajustar(null, null, null, v))} />
+          <Chave nome="Resumo da semana aos domingos" ligada={p.resumo} onMudar={(v) => concluir(Lockin.ajustar(null, null, null, v, null))} />
         </Linha>
         <Linha nome="Tema">
           <Segmentado
             rotulo="Tema"
             opcoes={[{ valor: 'claro', nome: 'Claro' }, { valor: 'escuro', nome: 'Escuro' }]}
             valor={p.tema}
-            onMudar={(t) => concluir(Lockin.ajustar(null, null, t, null))}
+            onMudar={(t) => concluir(Lockin.ajustar(null, null, t, null, null))}
           />
         </Linha>
         <Toque onPress={() => router.push('/permissoes')} className="min-h-[72px] flex-row items-center justify-between">

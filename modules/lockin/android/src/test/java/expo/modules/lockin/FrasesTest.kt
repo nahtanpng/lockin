@@ -36,6 +36,13 @@ class FrasesTest {
     assertTrue(vistas.any { "23h59" in it } && vistas.size > 30)
   }
 
+  @Test fun `frase da meta nao repete a anterior`() {
+    for (passou in listOf(true, false)) {
+      var anterior: String? = null
+      repeat(100) { anterior = Frases.daMeta(passou, Random(it), anterior).also { f -> assertNotEquals(anterior, f) } }
+    }
+  }
+
   @Test fun `widget mantem a frase na hora mesmo com o uso andando`() {
     for (hora in 0L..200L) {
       val a = Frases.daHora(DadosDaFrase(100, 240, 0, 0), hora)

@@ -23,6 +23,7 @@ Built with React Native, Expo, Tailwind CSS (Uniwind) and a native Kotlin module
 - **App groups:** put several apps under one rule. The limit adds up the time of all of them.
 - **Focus timer:** block everything except the phone and essential apps.
 - **Daily goal and streak:** see how many days in a row you stayed within your goal.
+- **Goal reminders:** a full-screen reminder 10 minutes before the daily goal, 10 minutes past it, and every 30 minutes of use after that, plus notifications 30 minutes before and on reaching it. It does not block: you can open the app again.
 - **Weekly summary:** daily totals, most used apps, a comparison with the week before, and a notification on Sundays.
 - **Motivational phrases:** a new one each time you try to open a blocked app.
 - **Widgets:** three resizable widgets, in light and dark themes.
@@ -67,7 +68,7 @@ To update an installed app and keep its rules, raise `version` and `versionCode`
 | Command | What it does |
 | --- | --- |
 | `npm test` | Tests formatting and geometry (Vitest) |
-| `npm run test:nativo` | Tests rules, groups, phrases, weekly summary and widget drawing (JUnit and Robolectric) |
+| `npm run test:nativo` | Tests rules, groups, phrases, goal reminders, weekly summary and widget drawing (JUnit and Robolectric) |
 | `npm run previas` | Redraws the images of the widget picker |
 | `npm run tipos` | Type checks the project |
 | `npm run lint` | Runs the linter |
