@@ -3,6 +3,7 @@ package expo.modules.lockin
 import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -27,7 +28,10 @@ import androidx.core.graphics.PathParser
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-/** A tela "Agora não.", desenhada por cima do app barrado. Nativa para aparecer sem esperar o React. */
+/**
+ * A tela "Agora não.", desenhada por cima do app barrado, e o lembrete da meta, com o mesmo desenho.
+ * Nativa para aparecer sem esperar o React.
+ */
 class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
   private val janelas = servico.getSystemService(WindowManager::class.java)
   private val audio = servico.getSystemService(AudioManager::class.java)
@@ -38,12 +42,48 @@ class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
   var previa = false
     private set
   val visivel get() = raiz != null
+  /** O app sob o lembrete da meta, enquanto ele está na tela. O lembrete não bloqueia nada. */
+  var lembrete: String? = null
+    private set
+  /** Em chamada, de telefone ou de vídeo, ou com o telefone tocando. */
+  val emChamada get() = audio.mode != AudioManager.MODE_NORMAL
+
+  private class Conteudo(
+    val titulo: String,
+    val causa: String,
+    val frase: String,
+    val sair: () -> Unit,
+    /** Rótulo e ação do botão de baixo. */
+    val outro: Pair<String, () -> Unit>?,
+  )
 
   /** `aoAparecer` roda depois do primeiro quadro desenhado, para o app barrado nunca ficar à mostra. */
   fun mostrar(app: String, barreira: Barreira, previa: Boolean = false, aoAparecer: () -> Unit = {}) {
-    if (visivel) return
+    if (visivel && lembrete == null) return
+    abrir(doBloqueio(app, barreira), aoAparecer)
     this.previa = previa
-    val v = montar(app, barreira)
+    lembrete = null
+  }
+
+  /** Lembra da meta do dia. Só tem "Sair", mas o app não fica barrado: dá para abri-lo de novo. */
+  fun lembrar(app: String, total: Int, meta: Int, aoSair: () -> Unit) {
+    if (visivel) return
+    val passou = total > meta
+    abrir(Conteudo(
+      titulo = if (passou) "Já\ndeu." else "Falta\npouco.",
+      causa = Textos.totalDeHoje(total, meta),
+      frase = Frases.daMeta(passou, anterior = ultimaFrase).also { ultimaFrase = it },
+      sair = { aoSair(); esconder() },
+      outro = null,
+    ), emPe = true)
+    lembrete = app
+  }
+
+  /** `emPe`: o app continua atrás da tela, e pode estar deitado; o desenho só cabe em pé. */
+  private fun abrir(conteudo: Conteudo, aoAparecer: () -> Unit = {}, emPe: Boolean = false) {
+    val anterior = raiz
+    principal.removeCallbacksAndMessages(null)
+    val v = montar(conteudo, emPe)
     v.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
         v.viewTreeObserver.removeOnPreDrawListener(this)
@@ -57,10 +97,12 @@ class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
       PixelFormat.OPAQUE,
     ).apply {
       title = "Lock!n"
+      if (emPe) screenOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
       }
     })
+    anterior?.let { janelas.removeView(it) }
     raiz = v
     vigiarChamada(audio.mode)
   }
@@ -69,6 +111,7 @@ class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
     raiz?.let { janelas.removeView(it) }
     raiz = null
     previa = false
+    lembrete = null
     principal.removeCallbacksAndMessages(null)
   }
 
@@ -96,16 +139,33 @@ class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
     esconder()
   }
 
-  @SuppressLint("ViewConstructor")
-  private fun montar(app: String, barreira: Barreira): View {
+  private fun doBloqueio(app: String, barreira: Barreira): Conteudo {
     val (alvo, motivo) = barreira
     val e = nucleo.estado()
-    val cores = Visual.cores(e.tema)
+    val focoMs = e.focoFim?.let { it - nucleo.agora() } ?: 0
+    val focoMin = ((focoMs + MINUTO - 1) / MINUTO).toInt()
+    val pendente = e.espera?.id == alvo
+    // Perto do fim do timer, esperar 30 minutos demoraria mais do que terminar.
+    val podePedir = motivo != Motivo.Foco || focoMs > DURACAO_ESPERA || pendente
+    return Conteudo(
+      titulo = "Agora\nnão.",
+      causa = Textos.bloqueio(nucleo.apps.nome(app), e.grupo(alvo)?.nome, motivo, e.regraDe(alvo).lim, nucleo.tentativasDeHoje(app), focoMin),
+      frase = Frases.doBloqueio(nucleo.dadosDaFrase(app), anterior = ultimaFrase).also { ultimaFrase = it },
+      sair = { esconder() },
+      outro = if (podePedir) (if (pendente) "Ver espera" else "Pedir liberação (30 min de espera)") to { pedir(barreira) } else null,
+    )
+  }
+
+  @SuppressLint("ViewConstructor")
+  private fun montar(conteudo: Conteudo, emPe: Boolean): View {
+    val cores = Visual.cores(nucleo.estado().tema)
     val tela = servico.resources.displayMetrics
     val dp = tela.density
+    val largura = if (emPe) minOf(tela.widthPixels, tela.heightPixels) else tela.widthPixels
+    val altura = if (emPe) maxOf(tela.widthPixels, tela.heightPixels) else tela.heightPixels
     // O desenho foi feito para 390 de largura; aparelhos mais estreitos encolhem na mesma proporção.
-    val u = dp * (tela.widthPixels / dp / 390f).coerceIn(0.8f, 1.15f)
-    val baixa = tela.heightPixels / u < 760
+    val u = dp * (largura / dp / 390f).coerceIn(0.8f, 1.15f)
+    val baixa = altura / u < 760
     fun px(n: Number) = (n.toFloat() * u).toInt()
 
     fun texto(conteudo: String, tamanho: Number, fonte: String, cor: Int = cores.texto) = TextView(servico).apply {
@@ -126,11 +186,6 @@ class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
         setOnClickListener { acao() }
       }
 
-    val focoMs = e.focoFim?.let { it - nucleo.agora() } ?: 0
-    val focoMin = ((focoMs + MINUTO - 1) / MINUTO).toInt()
-    val causa = Textos.bloqueio(nucleo.apps.nome(app), e.grupo(alvo)?.nome, motivo, e.regraDe(alvo).lim, nucleo.tentativasDeHoje(app), focoMin)
-    val frase = Frases.doBloqueio(nucleo.dadosDaFrase(app), anterior = ultimaFrase).also { ultimaFrase = it }
-
     val coluna = LinearLayout(servico).apply {
       orientation = LinearLayout.VERTICAL
       addView(Desenho(servico, LOGO_LARGURA, LOGO_ALTURA, listOf(LOGO_LETRAS to cores.texto, LOGO_EXCLAMACAO to cores.acento)),
@@ -138,21 +193,19 @@ class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
       val barras = (0 until 30).joinToString("") { i -> "M%.2f 0h7v200h-7z".format(java.util.Locale.US, 0.5 + i * 11.52) }
       addView(Desenho(servico, 342f, 200f, listOf(barras to cores.acento), esticar = true),
         LinearLayout.LayoutParams(MATCH_PARENT, px(if (baixa) 72 else 140)))
-      addView(texto("Agora\nnão.", if (baixa) 104 else 128, "ArchivoExtraCondensed-Bold").apply {
+      addView(texto(conteudo.titulo, if (baixa) 104 else 128, "ArchivoExtraCondensed-Bold").apply {
         letterSpacing = -0.02f
         setLineSpacing(0f, 0.95f)
         ViewCompat.setAccessibilityHeading(this, true)
       }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(16) })
-      addView(texto(causa, 17, "Archivo-Regular").apply { setLineSpacing(0f, 1.2f) },
+      addView(texto(conteudo.causa, 17, "Archivo-Regular").apply { setLineSpacing(0f, 1.2f) },
         LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(16) })
-      addView(texto(frase, 20, "Archivo-SemiBold", cores.acento).apply { setLineSpacing(0f, 1.15f) },
+      addView(texto(conteudo.frase, 20, "Archivo-SemiBold", cores.acento).apply { setLineSpacing(0f, 1.15f) },
         LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(14) })
       addView(View(servico), LinearLayout.LayoutParams(0, 0, 1f))
-      addView(botao("Sair", 60, cheio = true) { esconder() }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-      val pendente = e.espera?.id == alvo
-      // Perto do fim do timer, esperar 30 minutos demoraria mais do que terminar.
-      if (motivo != Motivo.Foco || focoMs > DURACAO_ESPERA || pendente) {
-        addView(botao(if (pendente) "Ver espera" else "Pedir liberação (30 min de espera)", 52, cheio = false) { pedir(barreira) },
+      addView(botao("Sair", 60, cheio = true, conteudo.sair), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+      conteudo.outro?.let { (rotulo, acao) ->
+        addView(botao(rotulo, 52, cheio = false, acao),
           LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(8) })
       }
     }
@@ -160,7 +213,7 @@ class TelaBloqueio(private val servico: Service, private val nucleo: Nucleo) {
     return object : FrameLayout(servico) {
       override fun dispatchKeyEvent(evento: KeyEvent): Boolean {
         if (evento.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(evento)
-        if (evento.action == KeyEvent.ACTION_UP) esconder()
+        if (evento.action == KeyEvent.ACTION_UP) conteudo.sair()
         return true
       }
     }.apply {

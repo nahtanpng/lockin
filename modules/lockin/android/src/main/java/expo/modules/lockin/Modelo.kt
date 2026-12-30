@@ -75,6 +75,9 @@ data class Estado(
   val aviso: Boolean = true,
   /** Notificação com o resumo, aos domingos. */
   val resumo: Boolean = true,
+  /** Lembretes perto da meta do dia e depois dela. */
+  val avisoMeta: Boolean = true,
+  val marcoVisto: MarcoVisto? = null,
   val tema: String = "escuro",
   /** Já passou pela configuração da primeira abertura. */
   val configurado: Boolean = false,

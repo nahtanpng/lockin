@@ -73,6 +73,8 @@ export type Painel = {
   protecao: boolean;
   meta: number;
   aviso: boolean;
+  /** Lembretes perto da meta do dia e depois dela. */
+  avisoMeta: boolean;
   /** Notificação com o resumo da semana, aos domingos. */
   resumo: boolean;
   tema: 'claro' | 'escuro';
@@ -104,7 +106,7 @@ declare class LockinModule extends NativeModule<{ mudou: (e: { avisos: string[] 
   comecarFoco(minutos: number): Resultado;
   somarFoco(): Resultado;
   encerrarFoco(): Resultado;
-  ajustar(meta: number | null, aviso: boolean | null, tema: string | null, resumo: boolean | null): Resultado;
+  ajustar(meta: number | null, aviso: boolean | null, tema: string | null, resumo: boolean | null, avisoMeta: boolean | null): Resultado;
   /** Termina a primeira abertura: grava a meta e bloqueia os apps escolhidos. */
   configurar(meta: number, bloquear: string[]): Resultado;
   abrirPermissao(qual: string): void;

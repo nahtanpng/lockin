@@ -35,6 +35,7 @@ class BloqueioService : Service(), Nucleo.Ouvinte {
   private val avisados = mutableSetOf<String>()
 
   private val reavaliar = Runnable { atual?.let { avaliar(it, abriu = false) } }
+  private val conferirMeta = Runnable { atual?.let { conferirMeta(it) } }
   private val olhar: Runnable = Runnable {
     fundo.execute {
       val app = vigia.olhar()
@@ -123,6 +124,7 @@ class BloqueioService : Service(), Nucleo.Ouvinte {
     barrado = null
     principal.removeCallbacks(olhar)
     principal.removeCallbacks(reavaliar)
+    principal.removeCallbacks(conferirMeta)
   }
 
   private fun notar(app: String?) {
@@ -134,7 +136,10 @@ class BloqueioService : Service(), Nucleo.Ouvinte {
     atual = app
     barrado = null
     principal.removeCallbacks(reavaliar)
+    principal.removeCallbacks(conferirMeta)
     if (app == null) return
+    // Saiu do app sem tocar nos botões: o lembrete da meta era sobre ele.
+    if (tela.lembrete != null && tela.lembrete != app) tela.esconder()
     if (app == packageName) {
       // Aberto por uma notificação, por trás da tela de bloqueio. A prévia fica: ela aparece por cima do Lock!n.
       if (tela.visivel && !tela.previa) tela.esconder()
@@ -146,7 +151,7 @@ class BloqueioService : Service(), Nucleo.Ouvinte {
   }
 
   override fun mudou(eventos: List<Evento>) {
-    if (tela.visivel) return
+    if (tela.visivel && tela.lembrete == null) return
     reavaliar.run()
   }
 
@@ -164,16 +169,42 @@ class BloqueioService : Service(), Nucleo.Ouvinte {
     val barreira = nucleo.barreira(app, porApp)
     barrado = app.takeIf { barreira != null }
     if (barreira == null) {
-      if (tela.visivel && !tela.previa) tela.esconder()
+      if (tela.visivel && !tela.previa && tela.lembrete == null) tela.esconder()
+      conferirMeta(app)
       return agendar(app, porApp)
     }
     // Sem a permissão, o Android recusa a janela com um erro.
-    if (tela.visivel || !Settings.canDrawOverlays(this)) return
+    if ((tela.visivel && tela.lembrete == null) || !Settings.canDrawOverlays(this)) return
     if (abriu) contar(app)
     // Sai do app por trás da tela, para vídeo e áudio pararem.
-    tela.mostrar(app, barreira) {
-      startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    tela.mostrar(app, barreira) { irParaInicio() }
+  }
+
+  private fun irParaInicio() =
+    startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+  /** Só com um app livre na frente: a tela de bloqueio tem prioridade sobre o lembrete. */
+  private fun conferirMeta(app: String) {
+    principal.removeCallbacks(conferirMeta)
+    nucleo.estado().let { if (!it.avisoMeta || !it.configurado) return }
+    fundo.execute {
+      val usoMs = nucleo.usoDeHoje()
+      principal.post { if (atual == app && barrado == null) lembrarDaMeta(app, usoMs) }
     }
+  }
+
+  private fun lembrarDaMeta(app: String, usoMs: Long) {
+    val meta = nucleo.estado().meta
+    val dia = Uso.chaveDoDia(0)
+    principal.removeCallbacks(conferirMeta)
+    principal.postDelayed(conferirMeta, Metas.falta(usoMs, meta) + 250)
+    val marco = Metas.aMostrar(usoMs, meta, dia, nucleo.estado().marcoVisto) ?: return
+    nucleo.registrarMarco(MarcoVisto(dia, meta, marco))
+    if (tela.visivel) return
+    val total = Math.round(usoMs / MINUTO.toDouble()).toInt()
+    // Sem a permissão ou no meio de uma chamada, a tela vira notificação.
+    if (!Metas.temTela(marco) || tela.emChamada || !Settings.canDrawOverlays(this)) return Avisos.meta(this, total, meta)
+    tela.lembrar(app, total, meta) { irParaInicio() }
   }
 
   /** Alguns apps abrem várias telas seguidas; conta como uma tentativa só. */

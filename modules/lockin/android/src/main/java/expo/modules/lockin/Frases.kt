@@ -56,6 +56,26 @@ object Frases {
     "O que valeu a pena na tela hoje?",
   )
 
+  private val pertoDaMeta = listOf(
+    "Dá para fechar o dia dentro da meta.",
+    "Escolha bem os minutos que sobram.",
+    "O que ainda vale a pena ver hoje?",
+    "Termine o que está fazendo e guarde o celular.",
+    "Parar agora é mais fácil do que daqui a pouco.",
+  )
+
+  private val alemDaMeta = listOf(
+    "Dá para parar por aqui.",
+    "O resto pode ficar para amanhã.",
+    "Já viu o que queria ver?",
+    "Feche este app e veja como se sente.",
+    "Amanhã a conta começa do zero.",
+  )
+
+  /** Para a tela da meta. O total já aparece logo acima, então a frase não cita números. */
+  fun daMeta(passou: Boolean, sorteio: Random = Random, anterior: String? = null): String =
+    ((if (passou) alemDaMeta else pertoDaMeta) - setOfNotNull(anterior)).random(sorteio)
+
   /** Para a tela de bloqueio: sorteada a cada abertura, sem repetir a anterior. */
   fun doBloqueio(d: DadosDaFrase, sorteio: Random = Random, anterior: String? = null): String {
     // Uma em cada três vem dos números, quando há algum para mostrar.
@@ -93,5 +113,5 @@ object Frases {
   )
 
   /** Todas, com números possíveis, para os testes de tamanho. */
-  internal fun todas(d: DadosDaFrase) = noBloqueio + gerais + numerosDoBloqueio(d) + numerosDoDia(d).filterNotNull()
+  internal fun todas(d: DadosDaFrase) = noBloqueio + gerais + pertoDaMeta + alemDaMeta + numerosDoBloqueio(d) + numerosDoDia(d).filterNotNull()
 }
